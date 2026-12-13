@@ -727,6 +727,28 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .backup-btns { display: flex; flex-wrap: wrap; gap: 10px 14px; }
 
 /* ---------- Toast ---------- */
+/* ---------- Demo banner ---------- */
+.demo-banner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 10px 16px;
+  background: var(--gold);
+  color: var(--ink-dark);
+  font-family: var(--pixel);
+  font-size: 15px;
+  text-align: center;
+}
+
+.demo-banner a {
+  color: var(--ink-dark);
+  font-weight: 700;
+}
+
 .toast {
   --bd: var(--gold);
   --d: 4px;

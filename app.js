@@ -22,6 +22,12 @@
   const TAPES = ['#ffd0dc', '#c9ecfb', '#cff3df', '#fff0b0', '#e3d9fa'];
   const COORD_RE = /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/;
 
+  // ---------- Demo mode ----------
+  // Opening the app with ?demo shows a sample diary from demo.json. It lives only
+  // in memory, so visitors can try everything, nothing is saved, and their own
+  // diary on this device is never touched.
+  const DEMO = new URLSearchParams(location.search).has('demo');
+
   // ---------- Storage: catches in IndexedDB (photos are big), small prefs in localStorage ----------
   const DB_NAME = 'fishy-diary';
   const STORE = 'catches';
@@ -52,15 +58,17 @@
     async del(id) { if (db) await tx('readwrite', s => s.delete(id)); },
   };
 
+  const PREFS_PREFIX = DEMO ? 'fishy-demo:' : 'fishy:';
+
   const prefs = {
     get(key, fallback) {
       try {
-        const v = localStorage.getItem('fishy:' + key);
+        const v = localStorage.getItem(PREFS_PREFIX + key);
         return v === null ? fallback : JSON.parse(v);
       } catch { return fallback; }
     },
     set(key, value) {
-      try { localStorage.setItem('fishy:' + key, JSON.stringify(value)); } catch { /* storage blocked */ }
+      try { localStorage.setItem(PREFS_PREFIX + key, JSON.stringify(value)); } catch { /* storage blocked */ }
     },
   };
 
@@ -905,6 +913,23 @@
     sortSel.value = SORTERS[sortBy] ? sortBy : 'newest';
     sortBy = sortSel.value;
     updateUnitUI();
+
+    if (DEMO) {
+      $('#demoBanner').hidden = false;
+      try {
+        const res = await fetch('demo.json');
+        const data = await res.json();
+        catches = data.catches
+          .filter(raw => raw && raw.id && typeof raw.species === 'string' && raw.species.trim())
+          .map(sanitize);
+      } catch (err) {
+        console.error(err);
+        toast("Couldn't load the sample diary 😿", 5000);
+      }
+      renderAll();
+      return;
+    }
+
     try {
       db = await openDB();
       catches = await store.all();
