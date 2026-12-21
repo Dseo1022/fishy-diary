@@ -281,7 +281,7 @@
     const io = new IntersectionObserver(entries => {
       entries.forEach(e => e.target.classList.toggle('is-off', !e.isIntersecting));
     }, { rootMargin: '100px 0px' });
-    document.querySelectorAll('.swimmer, .rays, .weeds, .crab').forEach(el => io.observe(el));
+    document.querySelectorAll('.lane, .rays, .weeds, .crab').forEach(el => io.observe(el));
   }
 
   // ---------- Sound effects (off until switched on) ----------
@@ -728,14 +728,21 @@
     cropper.setCropBoxData({ left: c.left + (c.width - w) / 2, top: c.top + (c.height - h) / 2, width: w, height: h });
   }
 
+  let editorLoading = false;
   async function openEditor() {
-    if (!draftPhoto) return;
+    if (!draftPhoto || editorLoading) return;
+    const photo = draftPhoto;
+    editorLoading = true;
     try {
       await loadLib('Cropper');
     } catch {
       showExifNote("The photo editor needs internet and couldn't load. Try again when you're online.", true);
       return;
+    } finally {
+      editorLoading = false;
     }
+    // the photo may have been removed or the form closed while the editor loaded
+    if (draftPhoto !== photo || !catchDialog.open) return;
     const edit = draftPhoto.edit;
     ratio = edit ? edit.ratio : NaN;
     setRatioChip(ratio);
@@ -1122,7 +1129,7 @@
   function sanitize(raw) {
     const str = v => typeof v === 'string' ? v : '';
     const n = v => Number.isFinite(v) ? v : null;
-    const img = v => typeof v === 'string' && (v.startsWith('data:image/') || (DEMO && /^demo\/[\w-]+\.(jpg|png|webp)$/.test(v))) ? v : null;
+    const img = v => typeof v === 'string' && (v.startsWith('data:image/') || /^demo\/[\w-]+\.(jpg|png|webp)$/.test(v)) ? v : null;
     return {
       id: String(raw.id),
       createdAt: str(raw.createdAt) || new Date().toISOString(),
