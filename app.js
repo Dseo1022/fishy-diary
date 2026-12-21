@@ -537,7 +537,7 @@
 
   function applyExif(meta) {
     if (!window.exifr) {
-      showExifNote("Couldn't load the photo reader (are you offline?) — fill in the details by hand.", true);
+      showExifNote("The photo reader needs internet and couldn't load. Fill in the details by hand.", true);
       return;
     }
     const found = [];
@@ -554,7 +554,7 @@
       updateCoordsLine();
     }
     if (found.length) showExifNote(`Filled in the ${found.join(' and ')} from your photo!`);
-    else showExifNote('No date or GPS info in this photo — fill those in by hand.', true);
+    else showExifNote('This photo has no date or GPS info, so fill those in by hand.', true);
   }
 
   function updatePhotoPreview() {
@@ -582,7 +582,7 @@
     setPhotoBusy(false);
     if (!processed) {
       showExifNote(isHeic(file)
-        ? "Couldn't convert that HEIC photo (the converter needs internet). Try again online, or use a JPG."
+        ? "Couldn't convert that HEIC photo because the converter needs internet. Try again online, or use a JPG."
         : "This browser couldn't open that photo. Try a JPG or PNG.", true);
       return;
     }
@@ -601,7 +601,7 @@
   function openEditor() {
     if (!draftPhoto) return;
     if (!window.Cropper) {
-      showExifNote("The photo editor couldn't load (are you offline?). Try again with internet.", true);
+      showExifNote("The photo editor needs internet and couldn't load. Try again when you're online.", true);
       return;
     }
     $$('input[name=ratio]', editorDialog).forEach(r => { r.checked = r.value === 'free'; });
@@ -796,7 +796,7 @@
       await store.put(c);
     } catch (err) {
       console.error(err);
-      toast("Couldn't save — your browser storage may be full.", 4000);
+      toast("Couldn't save. Your browser storage may be full.", 4000);
       return;
     }
 
