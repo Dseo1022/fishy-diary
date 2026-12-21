@@ -5,14 +5,14 @@
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
   const WEATHER = [
-    ['sunny', '☀️', 'Sunny'],
-    ['partly', '⛅', 'Partly cloudy'],
-    ['cloudy', '☁️', 'Cloudy'],
-    ['rainy', '🌧️', 'Rainy'],
-    ['windy', '🌬️', 'Windy'],
-    ['foggy', '🌫️', 'Foggy'],
-    ['stormy', '⛈️', 'Stormy'],
-    ['snowy', '❄️', 'Snowy'],
+    ['sunny', 'sun', 'Sunny'],
+    ['partly', 'partly', 'Partly cloudy'],
+    ['cloudy', 'cloud', 'Cloudy'],
+    ['rainy', 'rain', 'Rainy'],
+    ['windy', 'wind', 'Windy'],
+    ['foggy', 'fog', 'Foggy'],
+    ['stormy', 'storm', 'Stormy'],
+    ['snowy', 'snow', 'Snowy'],
   ];
   const COMMON_SPECIES = ['Largemouth Bass', 'Smallmouth Bass', 'Bluegill', 'Crappie', 'Pumpkinseed', 'Rainbow Trout',
     'Brown Trout', 'Brook Trout', 'Yellow Perch', 'Walleye', 'Northern Pike', 'Muskie', 'Channel Catfish', 'Carp',
@@ -135,11 +135,22 @@
     wtUnit: () => units === 'imperial' ? 'lb' : 'kg',
   };
 
+  // Pixel icons from the sprite sheet in index.html (emoji clash with the pixel art).
+  const ico = (name, cls = '') => `<svg class="px${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
   function sizeText(c) {
     const parts = [];
-    if (c.lengthCm != null) parts.push('📏 ' + U.len(c.lengthCm));
-    if (c.weightKg != null) parts.push('⚖️ ' + U.wt(c.weightKg));
-    return parts.join(' · ') || 'size not logged';
+    if (c.lengthCm != null) parts.push(U.len(c.lengthCm));
+    if (c.weightKg != null) parts.push(U.wt(c.weightKg));
+    return parts.join(', ') || 'no size yet';
+  }
+
+  // Same as sizeText, with icons; a catch without a size gets a nudge to add one.
+  function sizeHTML(c) {
+    const parts = [];
+    if (c.lengthCm != null) parts.push(`<span class="sz">${ico('ruler', 'wide')}${esc(U.len(c.lengthCm))}</span>`);
+    if (c.weightKg != null) parts.push(`<span class="sz">${ico('weight')}${esc(U.wt(c.weightKg))}</span>`);
+    return parts.join(' ') || `<span class="add-size">${ico('ruler', 'wide')}Add a size</span>`;
   }
 
   function hashOf(id) {
@@ -254,7 +265,7 @@
   function renderFilter() {
     const groups = [...groupBySpecies(catches).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
     if (filterSpecies !== 'all' && !groups.some(([k]) => k === filterSpecies)) filterSpecies = 'all';
-    filterSel.innerHTML = `<option value="all">All species (${catches.length})</option>` +
+    filterSel.innerHTML = `<option value="all">All fish (${catches.length})</option>` +
       groups.map(([k, g]) => `<option value="${esc(k)}">${esc(g.name)} (${g.list.length})</option>`).join('');
     filterSel.value = filterSpecies;
   }
@@ -269,11 +280,11 @@
         style="--tilt:${tilt}deg; --tape:${TAPES[h % TAPES.length]}; --tape-tilt:${tapeTilt}deg; --i:${Math.min(i, 12)}"
         aria-label="${esc(c.species)}, ${esc(sizeText(c))}">
         <span class="tape" aria-hidden="true"></span>
-        ${isPB ? '<span class="pb-sticker">🏆 PB</span>' : ''}
+        ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
         <span class="photo">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : fishSvg('ph-fish')}</span>
         <span class="caption">
           <span class="species">${esc(c.species)}</span>
-          <span class="sizes">${esc(sizeText(c))}</span>
+          <span class="sizes">${sizeHTML(c)}</span>
           <span class="date">${esc(fmtDate(c))}</span>
         </span>
       </button>`;
@@ -362,32 +373,32 @@
 
     statsBody.innerHTML = `
       <div class="stat-grid">
-        <div class="stat"><div class="ico">🐟</div><div class="val">${catches.length}</div><div class="lbl">total ${catches.length === 1 ? 'catch' : 'catches'}</div></div>
-        <div class="stat"><div class="ico">🌈</div><div class="val">${groups.length}</div><div class="lbl">${groups.length === 1 ? 'species' : 'different species'}</div></div>
-        <div class="stat"><div class="ico">💖</div><div class="val sm">${esc(topLabel)}</div><div class="lbl">most caught · ${plural(topCount, 'catch', 'catches')}</div></div>
-        <div class="stat"><div class="ico">🎣</div><div class="val sm">${favBait ? esc(favBait.name) : '—'}</div><div class="lbl">${favBait ? `favorite bait · ${favBait.n}×` : 'favorite bait'}</div></div>
+        <div class="stat"><div class="ico">${ico('fish', 'wide')}</div><div class="val">${catches.length}</div><div class="lbl">total ${catches.length === 1 ? 'catch' : 'catches'}</div></div>
+        <div class="stat"><div class="ico">${ico('rainbow', 'wide')}</div><div class="val">${groups.length}</div><div class="lbl">${groups.length === 1 ? 'species' : 'different species'}</div></div>
+        <div class="stat"><div class="ico">${ico('heart')}</div><div class="val sm">${esc(topLabel)}</div><div class="lbl">most caught · ${plural(topCount, 'catch', 'catches')}</div></div>
+        <div class="stat"><div class="ico">${ico('hook')}</div><div class="val sm">${favBait ? esc(favBait.name) : '—'}</div><div class="lbl">${favBait ? `favorite bait · ${favBait.n}×` : 'favorite bait'}</div></div>
       </div>
 
       ${biggest ? `
-        <h3 class="stats-h">🏅 Biggest fish</h3>
+        <h3 class="stats-h">${ico('medal')} Biggest fish</h3>
         <button class="feature" type="button" data-open="${esc(biggest.id)}">
           <span class="thumb">${biggest.thumb || biggest.photo ? `<img src="${esc(biggest.thumb || biggest.photo)}" alt="">` : fishSvg('')}</span>
           <span>
             <span class="ribbon">All-time champ</span>
             <div class="name">${esc(biggest.species)}</div>
-            <div class="size">${esc(sizeText(biggest))}</div>
+            <div class="size">${sizeHTML(biggest)}</div>
             <div class="when">${esc(fmtDate(biggest))}${biggest.location ? ' · ' + esc(biggest.location) : ''}</div>
           </span>
         </button>` : ''}
 
-      <h3 class="stats-h">🏆 Personal bests</h3>
+      <h3 class="stats-h">${ico('trophy')} Personal bests</h3>
       ${pbRows.length ? `<div class="pb-list">
         ${pbRows.map(({ g, best }) => `
           <button class="pb-item" type="button" data-open="${esc(best.id)}">
             <span class="rosette">${best.thumb || best.photo ? `<img src="${esc(best.thumb || best.photo)}" alt="">` : fishSvg('')}</span>
             <span class="pb-text">
               <strong>${esc(g.name)}</strong>
-              <span class="size">${esc(sizeText(best))}</span>
+              <span class="size">${sizeHTML(best)}</span>
               <small>caught ${g.list.length}× · PB on ${esc(fmtDate(best))}</small>
             </span>
           </button>`).join('')}
@@ -490,7 +501,7 @@
     } catch (err) {
       // Safari can show HEIC natively; other browsers need it converted first.
       if (!isHeic(file)) throw err;
-      $('#photoBusy').textContent = 'Converting HEIC photo… 💦';
+      $('#photoBusy').textContent = 'Converting HEIC photo…';
       img = await loadImage(await heicToJpeg(file));
     }
     return { photo: shrink(img, 1280, 0.82), thumb: shrink(img, 480, 0.75) };
@@ -526,7 +537,7 @@
 
   function applyExif(meta) {
     if (!window.exifr) {
-      showExifNote("📷 Couldn't load the photo reader (are you offline?) — fill in the details by hand.", true);
+      showExifNote("Couldn't load the photo reader (are you offline?) — fill in the details by hand.", true);
       return;
     }
     const found = [];
@@ -542,8 +553,8 @@
       found.push('location');
       updateCoordsLine();
     }
-    if (found.length) showExifNote(`✨ Filled in the ${found.join(' and ')} from your photo!`);
-    else showExifNote('📷 No date or GPS info in this photo — fill those in by hand.', true);
+    if (found.length) showExifNote(`Filled in the ${found.join(' and ')} from your photo!`);
+    else showExifNote('No date or GPS info in this photo — fill those in by hand.', true);
   }
 
   function updatePhotoPreview() {
@@ -557,7 +568,7 @@
 
   function setPhotoBusy(busy) {
     photoBusy = busy;
-    if (busy) $('#photoBusy').textContent = 'Reading photo… 💦';
+    if (busy) $('#photoBusy').textContent = 'Reading photo…';
     $('#photoBusy').hidden = !busy;
     $('#saveBtn').disabled = busy;
   }
@@ -571,8 +582,8 @@
     setPhotoBusy(false);
     if (!processed) {
       showExifNote(isHeic(file)
-        ? "🙈 Couldn't convert that HEIC photo (the converter needs internet). Try again online, or use a JPG."
-        : "🙈 This browser couldn't open that photo. Try a JPG or PNG.", true);
+        ? "Couldn't convert that HEIC photo (the converter needs internet). Try again online, or use a JPG."
+        : "This browser couldn't open that photo. Try a JPG or PNG.", true);
       return;
     }
     draftPhoto = processed;
@@ -590,7 +601,7 @@
   function openEditor() {
     if (!draftPhoto) return;
     if (!window.Cropper) {
-      showExifNote("✂️ The photo editor couldn't load (are you offline?). Try again with internet.", true);
+      showExifNote("The photo editor couldn't load (are you offline?). Try again with internet.", true);
       return;
     }
     $$('input[name=ratio]', editorDialog).forEach(r => { r.checked = r.value === 'free'; });
@@ -672,7 +683,7 @@
       coordsLine.hidden = true;
       return;
     }
-    coordsLine.innerHTML = `<span>📍 ${esc(fmtCoords(draftCoords))}</span>
+    coordsLine.innerHTML = `<span>${ico('pin')} ${esc(fmtCoords(draftCoords))}</span>
       <a href="${esc(mapUrl(draftCoords))}" target="_blank" rel="noopener">Open map</a>
       <button type="button" class="link-btn" id="clearCoords">Forget GPS</button>`;
     coordsLine.hidden = false;
@@ -692,8 +703,8 @@
       return;
     }
     btn.disabled = true;
-    btn.textContent = '📍 …';
-    const done = () => { btn.disabled = false; btn.textContent = '📍 Here'; };
+    btn.innerHTML = ico('pin') + ' …';
+    const done = () => { btn.disabled = false; btn.innerHTML = ico('pin') + ' Here'; };
     navigator.geolocation.getCurrentPosition(pos => {
       draftCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       if (!locInput.value.trim() || COORD_RE.test(locInput.value)) locInput.value = fmtCoords(draftCoords);
@@ -707,8 +718,8 @@
 
   // ---------- Weather chips (tap again to unselect) ----------
   const chipWrap = $('#weatherChips');
-  chipWrap.innerHTML = WEATHER.map(([v, ico, label]) =>
-    `<label class="chip"><input type="radio" name="weather" value="${v}"><span>${ico} ${label}</span></label>`).join('');
+  chipWrap.innerHTML = WEATHER.map(([v, icon, label]) =>
+    `<label class="chip"><input type="radio" name="weather" value="${v}"><span>${ico(icon)} ${label}</span></label>`).join('');
   const syncWeatherFlags = () => $$('input[name=weather]', chipWrap).forEach(r => { r.dataset.was = r.checked ? '1' : ''; });
   chipWrap.addEventListener('click', e => {
     const r = e.target.closest('input[type=radio]');
@@ -785,7 +796,7 @@
       await store.put(c);
     } catch (err) {
       console.error(err);
-      toast("😢 Couldn't save — your browser storage may be full.", 4000);
+      toast("Couldn't save — your browser storage may be full.", 4000);
       return;
     }
 
@@ -795,9 +806,9 @@
     renderAll();
 
     const best = personalBests().get(k);
-    if (!prev && !hadSpecies) toast(`🎉 Your first ${species} in the diary!`);
-    else if (!prev && best && best.id === c.id) toast(`🏆 New personal best ${species}!`, 3200);
-    else toast(prev ? 'Catch updated 🐟' : 'Nice catch! 🎣');
+    if (!prev && !hadSpecies) toast(`Your first ${species} in the diary!`);
+    else if (!prev && best && best.id === c.id) toast(`New personal best ${species}!`, 3200);
+    else toast(prev ? 'Catch updated' : 'Nice catch!');
   });
 
   async function deleteCatch(id) {
@@ -807,19 +818,28 @@
       await store.del(id);
     } catch (err) {
       console.error(err);
-      toast("Couldn't delete that one 😿");
+      toast("Couldn't delete that one");
       return;
     }
     catches = catches.filter(x => x.id !== id);
     if (catchDialog.open) catchDialog.close();
     if (detailDialog.open) detailDialog.close();
     renderAll();
-    toast('Catch released 💦');
+    toast('Catch released');
   }
 
   $('#deleteBtn').addEventListener('click', () => editingId && deleteCatch(editingId));
 
   // ---------- Detail view ----------
+  // ---------- Sky at catch time ----------
+  const SKY_TITLES = { dawn: 'Caught at dawn', day: 'Caught in daylight', dusk: 'Caught at dusk', night: 'Caught at night' };
+  function skyPhase(h) {
+    if (h >= 5 && h < 8) return 'dawn';
+    if (h >= 8 && h < 17) return 'day';
+    if (h >= 17 && h < 21) return 'dusk';
+    return 'night';
+  }
+
   function openDetail(id) {
     const c = catches.find(x => x.id === id);
     if (!c) return;
@@ -829,9 +849,15 @@
     const coords = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
     const where = c.location || (coords ? fmtCoords(coords) : '');
 
+    // The sheet's header is the sky at the hour this fish was caught.
+    const phase = c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : null;
+    const headClass = phase ? `sheet-head sky sky-${phase}` : 'sheet-head';
+    const headTitle = phase ? SKY_TITLES[phase] : 'Catch details';
+    const skyArt = phase ? `<span class="sky-art" aria-hidden="true"><span class="orb"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="rain"></span></span>` : '';
     detailBody.innerHTML = `
-      <div class="sheet-head">
-        <h2>Catch details</h2>
+      <div class="${headClass}" data-weather="${esc(c.weather || '')}">
+        ${skyArt}
+        <h2>${headTitle}</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
       </div>
       <div class="detail-photo">
@@ -839,21 +865,21 @@
       </div>
       <div class="detail-title">
         <h3>${esc(c.species)}</h3>
-        ${isPB ? '<span class="badge-pb">🏆 Personal best</span>' : ''}
+        ${isPB ? `<span class="badge-pb">${ico('trophy')} Personal best</span>` : ''}
       </div>
       <div class="facts">
-        <div class="fact"><div class="k">📏 Length</div><div class="v">${c.lengthCm != null ? esc(U.len(c.lengthCm)) : '—'}</div></div>
-        <div class="fact"><div class="k">⚖️ Weight</div><div class="v">${c.weightKg != null ? esc(U.wt(c.weightKg)) : '—'}</div></div>
-        <div class="fact wide"><div class="k">📅 When</div><div class="v">${esc(fmtDate(c, true)) || '—'}</div></div>
-        <div class="fact wide"><div class="k">📍 Where</div><div class="v">${esc(where) || '—'}
+        <div class="fact"><div class="k">${ico('ruler', 'wide')} Length</div><div class="v">${c.lengthCm != null ? esc(U.len(c.lengthCm)) : '<button type="button" class="link-btn" data-edit>Add length</button>'}</div></div>
+        <div class="fact"><div class="k">${ico('weight')} Weight</div><div class="v">${c.weightKg != null ? esc(U.wt(c.weightKg)) : '<button type="button" class="link-btn" data-edit>Add weight</button>'}</div></div>
+        <div class="fact wide"><div class="k">${ico('calendar')} When</div><div class="v">${esc(fmtDate(c, true)) || '—'}</div></div>
+        <div class="fact wide"><div class="k">${ico('pin')} Where</div><div class="v">${esc(where) || '—'}
           ${coords ? ` · <a href="${esc(mapUrl(coords))}" target="_blank" rel="noopener">Open map</a>` : ''}</div></div>
-        <div class="fact"><div class="k">🎣 Bait / lure</div><div class="v">${esc(c.bait) || '—'}</div></div>
-        <div class="fact"><div class="k">${w ? w[1] : '🌤️'} Weather</div><div class="v">${w ? w[2] : '—'}</div></div>
+        <div class="fact"><div class="k">${ico('hook')} Bait / lure</div><div class="v">${esc(c.bait) || '—'}</div></div>
+        <div class="fact"><div class="k">${ico(w ? w[1] : 'partly')} Weather</div><div class="v">${w ? w[2] : '—'}</div></div>
       </div>
       ${c.note ? `<div class="note-paper">${esc(c.note)}</div>` : ''}
       <div class="sheet-foot">
         <button type="button" class="btn btn-danger" data-delete>Delete</button>
-        <button type="button" class="btn btn-primary" data-edit>✏️ Edit</button>
+        <button type="button" class="btn btn-primary" data-edit>${ico('pencil')} Edit</button>
       </div>`;
     detailBody.dataset.id = c.id;
     detailDialog.showModal();
@@ -894,7 +920,7 @@
   }
 
   $('#exportBtn').addEventListener('click', () => {
-    if (!catches.length) { toast('Nothing to back up yet 🐟'); return; }
+    if (!catches.length) { toast('Nothing to back up yet'); return; }
     const data = { app: 'fishy-diary', version: 1, exportedAt: new Date().toISOString(), catches };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -904,7 +930,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('Backup saved 💾');
+    toast('Backup saved');
   });
 
   $('#importInput').addEventListener('change', async e => {
@@ -926,10 +952,10 @@
         count++;
       }
       renderAll();
-      toast(`Restored ${plural(count, 'catch', 'catches')} 🎉`);
+      toast(`Restored ${plural(count, 'catch', 'catches')}`);
     } catch (err) {
       console.error(err);
-      toast("That doesn't look like a FishBytes backup 🤔", 3500);
+      toast("That doesn't look like a FishBytes backup", 3500);
     }
   });
 
@@ -1000,7 +1026,7 @@
           .map(sanitize);
       } catch (err) {
         console.error(err);
-        toast("Couldn't load the sample diary 😿", 5000);
+        toast("Couldn't load the sample diary", 5000);
       }
       renderAll();
       return;
@@ -1012,7 +1038,7 @@
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     } catch (err) {
       console.error(err);
-      toast("Heads up: this browser is blocking storage, so catches won't be saved 😿", 6000);
+      toast("Heads up: this browser is blocking storage, so catches won't be saved", 6000);
     }
     renderAll();
   }
