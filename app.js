@@ -1154,7 +1154,7 @@
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     } catch (err) {
       console.error(err);
-      toast("Heads up: this browser is blocking storage, so catches won't be saved", 6000);
+      toast("This browser is blocking storage, so catches won't be saved.", 6000);
     }
     renderAll();
   }
