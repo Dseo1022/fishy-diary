@@ -54,22 +54,3 @@ test('switching units changes how sizes read', async ({ page }) => {
   await page.reload();
   await expect(page.locator('#unitToggle')).toHaveText('cm · kg');
 });
-
-test('sound stays off and downloads nothing until switched on', async ({ page }) => {
-  const soundRequests = [];
-  page.on('request', r => { if (r.url().includes('/sounds/')) soundRequests.push(r.url()); });
-
-  const toggle = page.getByRole('button', { name: 'Sound effects' });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await logCatch(page, { species: 'Perch', length: 8 });
-  await expect(cards(page)).toHaveCount(1);
-  expect(soundRequests).toHaveLength(0);
-
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toast(page)).toHaveText('Sound on');
-  await expect.poll(() => soundRequests.length).toBeGreaterThan(0);
-
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Sound effects' })).toHaveAttribute('aria-pressed', 'true');
-});

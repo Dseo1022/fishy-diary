@@ -12,7 +12,6 @@ A cute, pixel-themed fishing log that runs entirely in your browser — plain HT
 - Each catch opens under the sky of its catch time (dawn, daylight, dusk or night), with clouds or rain from the logged weather
 - Stats: total catches, biggest fish, most-caught species, favorite bait, and personal-best badges per species
 - Switch between in/lb and cm/kg
-- Optional sound effects (off until you tap the speaker button), from the [SoundWeaver](https://claude.com/plugins) library, MIT licensed
 - Backup and restore your diary as a JSON file
 
 ## Running it
@@ -27,7 +26,7 @@ Catches are stored in your browser's IndexedDB — nothing is uploaded anywhere.
 
 ## Tests
 
-The browser tests need Node and Python 3. They cover logging catches and personal bests, editing and releasing a catch, the photo editor, backup and restore, the sample diary, units and sound, on a desktop and a phone screen size.
+The browser tests need Node and Python 3. They cover logging catches and personal bests, editing and releasing a catch, the photo editor, backup and restore, the sample diary and units, on a desktop and a phone screen size.
 
 ```bash
 npm install
