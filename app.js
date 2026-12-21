@@ -240,6 +240,10 @@
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
     const f = Math.min(1, Math.max(0, scrollY / max));
     $('#gaugeBob').style.top = (f * 100).toFixed(2) + '%';
+    // Hide the gauge over the header and once the lakebed is in view, where it would sit on top of them.
+    const bed = $('#lakebed');
+    const atBed = !bed.hidden && bed.getBoundingClientRect().top < innerHeight * 0.8;
+    gauge.classList.toggle('is-away', atBed || scrollY < 60);
     let now = 0;
     gaugeMarks.forEach((m, i) => { if (m.el.getBoundingClientRect().top < innerHeight * 0.5) now = i; });
     $$('#gaugeTicks .gauge-tick').forEach((t, i) => t.classList.toggle('is-now', i === now));

@@ -53,7 +53,8 @@ body::before {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, var(--bg-top) 0, #1b5797 600px, #143f7a 25%, #0d2a5c 50%, #071739 75%, var(--abyss) 92%);
+  /* stops never come before 600px, so a short page fades smoothly instead of jumping to a darker band */
+  background: linear-gradient(180deg, var(--bg-top) 0, #1b5797 600px, #143f7a max(25%, 1000px), #0d2a5c max(50%, 1500px), #071739 max(75%, 2000px), var(--abyss) max(92%, 2400px));
 }
 body:has(dialog[open]) { overflow: hidden; }
 h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
@@ -845,7 +846,9 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   width: 4px;
   background: rgba(111, 216, 255, .14);
   pointer-events: none;
+  transition: opacity .3s;
 }
+.gauge.is-away { opacity: 0; pointer-events: none !important; }
 .gauge-tick { position: absolute; left: 0; width: 100%; height: 3px; background: rgba(111, 216, 255, .5); }
 .gauge-tick span { display: none; }
 .gauge-bob {
@@ -860,7 +863,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 @media (min-width: 1340px) {
   /* in the margin beside the gallery, labels facing the photos */
-  .gauge { left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
+  .gauge { top: 150px; bottom: 150px; left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
   .gauge-tick { width: 14px; left: -5px; cursor: pointer; }
   .gauge-tick span {
     display: block;
@@ -883,7 +886,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .lakebed {
   position: relative;
   margin: 56px calc(50% - 50vw) calc(-116px - env(safe-area-inset-bottom));
-  padding: 120px 16px calc(150px + env(safe-area-inset-bottom));
+  padding: 120px 16px calc(190px + env(safe-area-inset-bottom));
   text-align: center;
   color: #d9c48f;
   font-family: var(--term);
@@ -899,7 +902,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
     linear-gradient(#3a3150 0 6px, #2a2440 6px 30px, #211c36 30px);
   clip-path: polygon(0 18px, 6% 18px, 6% 9px, 15% 9px, 15% 0, 27% 0, 27% 12px, 40% 12px, 40% 6px, 55% 6px, 55% 15px, 68% 15px, 68% 3px, 82% 3px, 82% 12px, 93% 12px, 93% 6px, 100% 6px, 100% 100%, 0 100%);
 }
-.lakebed p { position: relative; max-width: 30ch; margin: 0 auto; }
+.lakebed p { position: relative; max-width: 44ch; margin: 0 auto; }
 .lakebed b { font-weight: 400; color: var(--gold); }
 .weeds { position: absolute; left: 0; right: 0; top: 0; height: 124px; overflow: hidden; }
 .rocks { position: absolute; left: 0; right: 0; top: 0; height: 128px; pointer-events: none; }
