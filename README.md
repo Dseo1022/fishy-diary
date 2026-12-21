@@ -1,4 +1,4 @@
-# 🐟 Fishy Diary
+# 🐟 FishBytes
 
 A cute, pixel-themed fishing log that runs entirely in your browser — plain HTML, CSS, and JavaScript, no build step.
 

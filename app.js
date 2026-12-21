@@ -899,7 +899,7 @@
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fishy-diary-${toLocalInput(new Date()).slice(0, 10)}.json`;
+    a.download = `fishbytes-${toLocalInput(new Date()).slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -929,7 +929,7 @@
       toast(`Restored ${plural(count, 'catch', 'catches')} 🎉`);
     } catch (err) {
       console.error(err);
-      toast("That doesn't look like a Fishy Diary backup 🤔", 3500);
+      toast("That doesn't look like a FishBytes backup 🤔", 3500);
     }
   });
 
