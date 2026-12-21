@@ -369,6 +369,7 @@ svg { shape-rendering: crispEdges; }
 }
 .icon-btn {
   --d: 3px;
+  display: inline-grid; place-items: center;
   appearance: none; border: 0; cursor: pointer;
   width: 38px; height: 38px; margin: var(--px);
   background: var(--panel-2); color: var(--ink);
@@ -731,6 +732,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .pb-text strong { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-text .size { color: var(--ink); }
 .pb-text small { color: var(--muted); font-size: .88rem; }
+.nw { white-space: nowrap; }
 
 .backup {
   margin: 34px 4px 8px;
@@ -965,8 +967,8 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 /* weather the angler logged */
 .sky .cloud, .sky .rain { display: none; position: absolute; }
 .sky .cloud { height: 12px; background: var(--cloud, #fff); opacity: .92; box-shadow: 8px -8px 0 0 var(--cloud, #fff), 22px -8px 0 0 var(--cloud, #fff), 16px -16px 0 -1px var(--cloud, #fff); }
-.sky .c1 { width: 54px; left: 46%; top: 34px; }
-.sky .c2 { width: 40px; right: 18px; top: 66px; }
+.sky .c1 { width: 54px; right: 34%; top: 70px; }
+.sky .c2 { width: 40px; right: 84px; top: 82px; }
 .sky-night, .sky-dusk { --cloud: rgba(190, 180, 220, .55); }
 [data-weather=partly] .cloud, [data-weather=cloudy] .cloud, [data-weather=rainy] .cloud, [data-weather=stormy] .cloud, [data-weather=foggy] .cloud { display: block; }
 [data-weather=partly] .c2 { display: none; }
@@ -1057,3 +1059,26 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 
 input, select, textarea, button { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }
+
+/* ---------- Measuring board under the biggest fish ---------- */
+.board { display: none; }
+@media (min-width: 760px) {
+  .feature { grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1.4fr); }
+  .board { display: block; position: relative; height: 96px; margin-right: 8px; }
+  .board-plank {
+    position: absolute; left: 0; right: 0; bottom: 22px; height: 26px;
+    background:
+      repeating-linear-gradient(90deg, #4a2f18 0 2px, transparent 2px calc(100% / var(--ticks))) 0 0 / 100% 9px no-repeat,
+      repeating-linear-gradient(90deg, rgba(74, 47, 24, .55) 0 2px, transparent 2px calc(100% / var(--ticks) / 2)) 0 0 / 100% 5px no-repeat,
+      linear-gradient(#d9ac6b 0 4px, #c4924f 4px 20px, #a87739 20px);
+    box-shadow: 0 0 0 2px #2a1a0c, 4px 4px 0 2px var(--drop-color);
+  }
+  .board-fish { position: absolute; bottom: 48px; left: calc(var(--fill) - 70px); width: 70px; }
+  .board-fish svg { display: block; width: 100%; height: auto; scale: -1 1; }
+  .board-mark { position: absolute; left: var(--fill); bottom: 18px; height: 78px; width: 2px; background: var(--gold); }
+  .board-mark b {
+    position: absolute; top: -4px; left: 8px; white-space: nowrap;
+    font-family: var(--term); font-weight: 400; font-size: 1.25rem; color: var(--gold);
+  }
+  .board-scale { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-family: var(--term); color: var(--muted); font-size: 1rem; line-height: 1; }
+}

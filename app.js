@@ -137,6 +137,22 @@
     wtUnit: () => units === 'imperial' ? 'lb' : 'kg',
   };
 
+  // The biggest fish lies on a pixel measuring board, its nose at the length mark.
+  function measureBoard(c) {
+    if (c.lengthCm == null) return '';
+    const imperial = units === 'imperial';
+    const v = imperial ? c.lengthCm / 2.54 : c.lengthCm;
+    const step = imperial ? 6 : 15;
+    const max = Math.ceil((v * 1.12) / step) * step;
+    const fill = Math.min(100, (v / max) * 100).toFixed(1);
+    return `<span class="board" aria-hidden="true" style="--fill:${fill}%; --ticks:${max / step}">
+      <span class="board-fish"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></span>
+      <span class="board-mark"><b>${esc(U.len(c.lengthCm))}</b></span>
+      <span class="board-plank"></span>
+      <span class="board-scale"><span>0</span><span>${max} ${U.lenUnit()}</span></span>
+    </span>`;
+  }
+
   // Pixel icons from the sprite sheet in index.html (emoji clash with the pixel art).
   const ico = (name, cls = '') => `<svg class="px${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
@@ -401,8 +417,9 @@
             <span class="ribbon">All-time champ</span>
             <div class="name">${esc(biggest.species)}</div>
             <div class="size">${sizeHTML(biggest)}</div>
-            <div class="when">${esc(fmtDate(biggest))}${biggest.location ? ' · ' + esc(biggest.location) : ''}</div>
+            <div class="when">${esc(fmtDate(biggest))}${biggest.location && !COORD_RE.test(biggest.location) ? ' · ' + esc(biggest.location) : ''}</div>
           </span>
+          ${measureBoard(biggest)}
         </button>` : ''}
 
       <h3 class="stats-h">${ico('trophy')} Personal bests</h3>
@@ -413,7 +430,7 @@
             <span class="pb-text">
               <strong>${esc(g.name)}</strong>
               <span class="size">${sizeHTML(best)}</span>
-              <small>caught ${g.list.length}× · PB on ${esc(fmtDate(best))}</small>
+              <small>${g.list.length} caught · <span class="nw">PB ${esc(fmtDate(best))}</span></small>
             </span>
           </button>`).join('')}
       </div>` : '<p class="lbl">Add a length or weight to your catches to earn personal best badges!</p>'}
@@ -997,7 +1014,7 @@
     const isPB = best && best.id === c.id;
     const w = WEATHER.find(x => x[0] === c.weather);
     const coords = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
-    const where = c.location || (coords ? fmtCoords(coords) : '');
+    const where = c.location && !COORD_RE.test(c.location) ? c.location : coords ? 'Pinned spot' : c.location;
 
     // The sheet's header is the sky at the hour this fish was caught.
     const phase = c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : null;
@@ -1008,7 +1025,7 @@
       <div class="${headClass}" data-weather="${esc(c.weather || '')}">
         ${skyArt}
         <h2>${headTitle}</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="px" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="detail-photo">
         ${c.photo ? `<img src="${esc(c.photo)}" alt="Photo of ${esc(c.species)}">` : `<div class="ph">${fishSvg('')}</div>`}
