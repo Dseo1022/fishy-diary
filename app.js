@@ -260,6 +260,14 @@
     if (t) gaugeMarks[+t.dataset.i]?.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
+  // Background fish, light shafts and the lakebed creatures only animate while on screen.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => e.target.classList.toggle('is-off', !e.isIntersecting));
+    }, { rootMargin: '100px 0px' });
+    document.querySelectorAll('.swimmer, .rays, .weeds, .crab').forEach(el => io.observe(el));
+  }
+
   // ---------- Gallery ----------
   const SORTERS = {
     newest: (a, b) => timeOf(b) - timeOf(a),
@@ -284,10 +292,10 @@
     return `
       <button class="card" type="button" data-open="${esc(c.id)}"
         style="--tilt:${tilt}deg; --tape:${TAPES[h % TAPES.length]}; --tape-tilt:${tapeTilt}deg; --i:${Math.min(i, 12)}"
-        aria-label="${esc(c.species)}, ${esc(sizeText(c))}">
+>
         <span class="tape" aria-hidden="true"></span>
         ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
-        <span class="photo">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : fishSvg('ph-fish')}</span>
+        <span class="photo">${src ? `<img src="${esc(src)}" alt="" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : fishSvg('ph-fish')}</span>
         <span class="caption">
           <span class="species">${esc(c.species)}</span>
           <span class="sizes">${sizeHTML(c)}</span>
@@ -388,7 +396,7 @@
       ${biggest ? `
         <h3 class="stats-h">${ico('medal')} Biggest fish</h3>
         <button class="feature" type="button" data-open="${esc(biggest.id)}">
-          <span class="thumb">${biggest.thumb || biggest.photo ? `<img src="${esc(biggest.thumb || biggest.photo)}" alt="">` : fishSvg('')}</span>
+          <span class="thumb">${biggest.thumb || biggest.photo ? `<img src="${esc(biggest.thumb || biggest.photo)}" alt="" loading="lazy" decoding="async">` : fishSvg('')}</span>
           <span>
             <span class="ribbon">All-time champ</span>
             <div class="name">${esc(biggest.species)}</div>
@@ -401,7 +409,7 @@
       ${pbRows.length ? `<div class="pb-list">
         ${pbRows.map(({ g, best }) => `
           <button class="pb-item" type="button" data-open="${esc(best.id)}">
-            <span class="rosette">${best.thumb || best.photo ? `<img src="${esc(best.thumb || best.photo)}" alt="">` : fishSvg('')}</span>
+            <span class="rosette">${best.thumb || best.photo ? `<img src="${esc(best.thumb || best.photo)}" alt="" loading="lazy" decoding="async">` : fishSvg('')}</span>
             <span class="pb-text">
               <strong>${esc(g.name)}</strong>
               <span class="size">${sizeHTML(best)}</span>
@@ -445,8 +453,10 @@
 
   function updateUnitUI() {
     const btn = $('#unitToggle');
-    btn.textContent = units === 'imperial' ? 'in · lb' : 'cm · kg';
-    btn.setAttribute('aria-label', `Units: ${units}. Tap to switch to ${units === 'imperial' ? 'metric' : 'imperial'}`);
+    const shown = units === 'imperial' ? 'in · lb' : 'cm · kg';
+    btn.textContent = shown;
+    // Starts with the visible words, so voice control ("click in lb") still finds the button.
+    btn.setAttribute('aria-label', `${shown}, switch to ${units === 'imperial' ? 'metric' : 'imperial'}`);
     $('[data-unit="len"]').textContent = U.lenUnit();
     $('[data-unit="wt"]').textContent = U.wtUnit();
   }
@@ -479,19 +489,36 @@
 
   const isHeic = file => /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name || '');
 
-  // heic2any is ~1MB, so only fetch it the first time someone picks a HEIC photo.
-  let heicLib = null;
-  function loadHeicLib() {
-    if (window.heic2any) return Promise.resolve(window.heic2any);
-    heicLib = heicLib || new Promise((resolve, reject) => {
+  // The photo libraries are only needed once someone picks a photo, so they load then,
+  // not before the page can draw. A failed load can be retried on the next photo.
+  const LIBS = {
+    exifr: { js: 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js' },
+    Cropper: {
+      js: 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js',
+      css: 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css',
+    },
+    heic2any: { js: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js' },
+  };
+  const libLoads = {};
+  function loadLib(name) {
+    if (window[name]) return Promise.resolve(window[name]);
+    const lib = LIBS[name];
+    if (lib.css && !document.querySelector(`link[href="${lib.css}"]`)) {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = lib.css;
+      document.head.appendChild(l);
+    }
+    libLoads[name] = libLoads[name] || new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
-      s.onload = () => window.heic2any ? resolve(window.heic2any) : reject(new Error('heic2any missing'));
-      s.onerror = () => { heicLib = null; reject(new Error('Could not load HEIC converter')); };
+      s.src = lib.js;
+      s.onload = () => window[name] ? resolve(window[name]) : reject(new Error(name + ' missing'));
+      s.onerror = () => { delete libLoads[name]; s.remove(); reject(new Error('Could not load ' + name)); };
       document.head.appendChild(s);
     });
-    return heicLib;
+    return libLoads[name];
   }
+  const loadHeicLib = () => loadLib('heic2any');
 
   async function heicToJpeg(file) {
     const heic2any = await loadHeicLib();
@@ -514,7 +541,7 @@
   }
 
   async function readExif(file) {
-    if (!window.exifr) return null;
+    try { await loadLib('exifr'); } catch { return null; }
     try {
       const meta = (await window.exifr.parse(file)) || {};
       if (!Number.isFinite(meta.latitude)) {
@@ -584,6 +611,7 @@
     photoInput.value = '';
     if (!file) return;
     setPhotoBusy(true);
+    loadLib('Cropper').catch(() => {});
     const [meta, processed] = await Promise.all([readExif(file), processPhoto(file).catch(() => null)]);
     setPhotoBusy(false);
     if (!processed) {
@@ -635,9 +663,11 @@
     cropper.setCropBoxData({ left: c.left + (c.width - w) / 2, top: c.top + (c.height - h) / 2, width: w, height: h });
   }
 
-  function openEditor() {
+  async function openEditor() {
     if (!draftPhoto) return;
-    if (!window.Cropper) {
+    try {
+      await loadLib('Cropper');
+    } catch {
       showExifNote("The photo editor needs internet and couldn't load. Try again when you're online.", true);
       return;
     }
@@ -1020,7 +1050,7 @@
   function sanitize(raw) {
     const str = v => typeof v === 'string' ? v : '';
     const n = v => Number.isFinite(v) ? v : null;
-    const img = v => typeof v === 'string' && v.startsWith('data:image/') ? v : null;
+    const img = v => typeof v === 'string' && (v.startsWith('data:image/') || (DEMO && /^demo\/[\w-]+\.(jpg|png|webp)$/.test(v))) ? v : null;
     return {
       id: String(raw.id),
       createdAt: str(raw.createdAt) || new Date().toISOString(),
@@ -1137,7 +1167,6 @@
     updateUnitUI();
 
     if (DEMO) {
-      $('#demoBanner').hidden = false;
       try {
         const res = await fetch('demo.json');
         const data = await res.json();

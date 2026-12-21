@@ -786,7 +786,9 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .toast.show { opacity: 1; translate: -50% 0; }
 
 /* ---------- The lake ---------- */
-.lake { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.lake { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; container-type: size; }
+/* paused while scrolled out of view, so off-screen decoration costs nothing */
+.is-off, .is-off * { animation-play-state: paused !important; }
 /* sunlight shafts just under the surface, fading out with depth */
 .rays {
   position: absolute;
@@ -802,8 +804,10 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 /* fish silhouettes cruising at different depths */
 .swimmer {
   position: absolute;
-  top: var(--y);
+  top: 0;
   left: 0;
+  /* depth as a share of the page, set with a transform so a growing page doesn't count as content jumping */
+  transform: translateY(calc(var(--y) * 1cqh));
   width: var(--w);
   opacity: var(--o);
   filter: brightness(0);
