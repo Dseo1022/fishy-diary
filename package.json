@@ -1,0 +1,13 @@
+{
+  "name": "fishbytes",
+  "private": true,
+  "description": "FishBytes runs as plain HTML, CSS and JS with no build step. This file only sets up the browser tests.",
+  "scripts": {
+    "test": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "cropperjs": "1.6.2",
+    "exifr": "7.1.3"
+  }
+}
