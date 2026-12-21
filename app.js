@@ -467,7 +467,7 @@
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#1a3270';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', quality);
@@ -710,7 +710,7 @@
     const canvas = cropper.getCroppedCanvas({
       maxWidth: 1280,
       maxHeight: 1280,
-      fillColor: '#fff',
+      fillColor: '#1a3270',
       imageSmoothingEnabled: true,
       imageSmoothingQuality: 'high',
     });

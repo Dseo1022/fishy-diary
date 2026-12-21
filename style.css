@@ -255,18 +255,18 @@ svg { shape-rendering: crispEdges; }
 @media (min-width: 640px) { .gallery { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 32px 22px; } }
 
 .card {
-  --bd: var(--paper);
+  --bd: var(--aqua-deep);
   --d: 6px;
   appearance: none;
   border: 0;
   font: inherit;
-  color: var(--ink-dark);
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
   position: relative;
   display: block;
   width: 100%;
-  background: var(--paper);
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   padding: 8px 8px 10px;
   rotate: var(--tilt);
   transition: rotate .2s ease-out, translate .2s ease-out;
@@ -318,16 +318,16 @@ svg { shape-rendering: crispEdges; }
 }
 .caption { display: grid; gap: 1px; padding: 9px 3px 0; }
 .caption .species { font-weight: 700; font-size: 1.08rem; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.caption .sizes { font-size: .9rem; color: var(--muted-dark); display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.caption .sizes { font-size: .9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .sz { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .add-size {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 0 6px;
   border: 2px dashed var(--aqua-deep);
-  color: #1f6aa8;
+  color: var(--aqua);
   font-weight: 600;
 }
-.caption .date { font-family: var(--term); font-size: 1.15rem; line-height: 1; color: var(--muted-dark); }
+.caption .date { font-family: var(--term); font-size: 1.15rem; line-height: 1; color: var(--muted); }
 
 /* ---------- Empty state ---------- */
 .empty { text-align: center; padding: 34px 16px 20px; display: grid; justify-items: center; gap: 10px; }
@@ -479,7 +479,14 @@ dialog.sheet::backdrop {
   cursor: pointer;
   margin: var(--px) var(--px) 12px;
 }
-.photo-drop.has-photo { --bd: var(--paper); border: 0; background: var(--paper); padding: 6px; }
+.photo-drop.has-photo {
+  --bd: var(--aqua);
+  border: 0;
+  padding: 6px;
+  background:
+    linear-gradient(rgba(255, 255, 255, .06) 2px, transparent 2px) 0 0 / 12px 12px,
+    linear-gradient(180deg, #2b4fa6, #1a3270);
+}
 .photo-drop img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
 .photo-prompt {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -608,7 +615,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 
 /* ---------- Detail view ---------- */
 .detail-photo { padding: 16px 20px 0; }
-.detail-photo img { --bd: var(--paper); display: block; width: 100%; max-height: 50vh; object-fit: cover; background: var(--paper); }
+.detail-photo img { --bd: var(--aqua-deep); display: block; width: 100%; max-height: 50vh; object-fit: cover; background: linear-gradient(180deg, #2b4fa6, #1a3270); }
 .detail-photo .ph {
   aspect-ratio: 16 / 9; display: grid; place-items: center;
   background: linear-gradient(180deg, #2b4fa6, #1a3270);
@@ -673,7 +680,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 .feature:active { --d: 0px; --drop: transparent; translate: 4px 4px; }
 .feature .thumb {
-  --bd: var(--paper);
+  --bd: var(--aqua-deep);
   --d: 0px;
   --drop: transparent;
   aspect-ratio: 1; overflow: hidden; display: grid; place-items: center;
