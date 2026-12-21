@@ -23,3 +23,13 @@ To use it on your phone, host the folder anywhere static (GitHub Pages, Netlify 
 ## Where data lives
 
 Catches are stored in your browser's IndexedDB — nothing is uploaded anywhere. Each browser/device keeps its own diary, so use **Stats → Save backup** to keep a copy or move it to another device.
+
+## Tests
+
+The browser tests need Node and Python 3. They cover logging catches and personal bests, editing and releasing a catch, the photo editor, backup and restore, the sample diary and units, on a desktop and a phone screen size.
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```

@@ -53,7 +53,8 @@ body::before {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, var(--bg-top) 0, #1b5797 600px, #143f7a 25%, #0d2a5c 50%, #071739 75%, var(--abyss) 92%);
+  /* stops never come before 600px, so a short page fades smoothly instead of jumping to a darker band */
+  background: linear-gradient(180deg, var(--bg-top) 0, #1b5797 600px, #143f7a max(25%, 1000px), #0d2a5c max(50%, 1500px), #071739 max(75%, 2000px), var(--abyss) max(92%, 2400px));
 }
 body:has(dialog[open]) { overflow: hidden; }
 h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
@@ -194,6 +195,10 @@ svg { shape-rendering: crispEdges; }
   cursor: pointer;
 }
 .unit-toggle:active { --d: 0px; --drop: transparent; translate: 3px 3px; }
+.hero-tools { margin-left: auto; align-self: flex-start; flex: none; display: flex; gap: 10px; }
+.hero-tools .unit-toggle { margin: 3px 3px 0; }
+@media (max-width: 420px) { .hero-tools { flex-direction: column; align-items: flex-end; } }
+@media (max-width: 360px) { .hero-fish { width: 72px; } .hero-text h1 { font-size: .95rem; } .hero-inner { gap: 10px; } }
 
 .waves { position: absolute; left: 0; right: 0; bottom: -1px; height: 44px; overflow: hidden; }
 .waves svg { position: absolute; bottom: 0; left: 0; width: 200%; height: 100%; will-change: transform; }
@@ -368,6 +373,7 @@ svg { shape-rendering: crispEdges; }
 }
 .icon-btn {
   --d: 3px;
+  display: inline-grid; place-items: center;
   appearance: none; border: 0; cursor: pointer;
   width: 38px; height: 38px; margin: var(--px);
   background: var(--panel-2); color: var(--ink);
@@ -730,6 +736,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .pb-text strong { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-text .size { color: var(--ink); }
 .pb-text small { color: var(--muted); font-size: .88rem; }
+.nw { white-space: nowrap; }
 
 .backup {
   margin: 34px 4px 8px;
@@ -785,7 +792,9 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .toast.show { opacity: 1; translate: -50% 0; }
 
 /* ---------- The lake ---------- */
-.lake { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.lake { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; container-type: size; }
+/* paused while scrolled out of view, so off-screen decoration costs nothing */
+.is-off, .is-off * { animation-play-state: paused !important; }
 /* sunlight shafts just under the surface, fading out with depth */
 .rays {
   position: absolute;
@@ -795,13 +804,20 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
     transparent 0 70px, rgba(190, 240, 255, .11) 70px 100px, transparent 100px 190px, rgba(190, 240, 255, .07) 190px 205px);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
-  animation: sway 14s ease-in-out infinite alternate;
+  /* kept still: swaying this wide masked layer cost about a quarter of the frames on large screens */
 }
-@keyframes sway { from { translate: -30px 0; } to { translate: 30px 0; } }
 /* fish silhouettes cruising at different depths */
+/* a full-width lane at each fish's depth: it carries the depth and is what pauses off screen,
+   so a fish that swims past the side keeps going. Depth is a transform so a growing page doesn't count as content jumping. */
+.lane {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 80px;
+  transform: translateY(calc(var(--y) * 1cqh));
+}
 .swimmer {
   position: absolute;
-  top: var(--y);
+  top: 0;
   left: 0;
   width: var(--w);
   opacity: var(--o);
@@ -845,7 +861,9 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   width: 4px;
   background: rgba(111, 216, 255, .14);
   pointer-events: none;
+  transition: opacity .3s;
 }
+.gauge.is-away { opacity: 0; pointer-events: none !important; }
 .gauge-tick { position: absolute; left: 0; width: 100%; height: 3px; background: rgba(111, 216, 255, .5); }
 .gauge-tick span { display: none; }
 .gauge-bob {
@@ -860,7 +878,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 @media (min-width: 1340px) {
   /* in the margin beside the gallery, labels facing the photos */
-  .gauge { left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
+  .gauge { top: 150px; bottom: 150px; left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
   .gauge-tick { width: 14px; left: -5px; cursor: pointer; }
   .gauge-tick span {
     display: block;
@@ -883,7 +901,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .lakebed {
   position: relative;
   margin: 56px calc(50% - 50vw) calc(-116px - env(safe-area-inset-bottom));
-  padding: 120px 16px calc(150px + env(safe-area-inset-bottom));
+  padding: 120px 16px calc(190px + env(safe-area-inset-bottom));
   text-align: center;
   color: #d9c48f;
   font-family: var(--term);
@@ -899,7 +917,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
     linear-gradient(#3a3150 0 6px, #2a2440 6px 30px, #211c36 30px);
   clip-path: polygon(0 18px, 6% 18px, 6% 9px, 15% 9px, 15% 0, 27% 0, 27% 12px, 40% 12px, 40% 6px, 55% 6px, 55% 15px, 68% 15px, 68% 3px, 82% 3px, 82% 12px, 93% 12px, 93% 6px, 100% 6px, 100% 100%, 0 100%);
 }
-.lakebed p { position: relative; max-width: 30ch; margin: 0 auto; }
+.lakebed p { position: relative; max-width: 44ch; margin: 0 auto; }
 .lakebed b { font-weight: 400; color: var(--gold); }
 .weeds { position: absolute; left: 0; right: 0; top: 0; height: 124px; overflow: hidden; }
 .rocks { position: absolute; left: 0; right: 0; top: 0; height: 128px; pointer-events: none; }
@@ -958,8 +976,8 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 /* weather the angler logged */
 .sky .cloud, .sky .rain { display: none; position: absolute; }
 .sky .cloud { height: 12px; background: var(--cloud, #fff); opacity: .92; box-shadow: 8px -8px 0 0 var(--cloud, #fff), 22px -8px 0 0 var(--cloud, #fff), 16px -16px 0 -1px var(--cloud, #fff); }
-.sky .c1 { width: 54px; left: 46%; top: 34px; }
-.sky .c2 { width: 40px; right: 18px; top: 66px; }
+.sky .c1 { width: 54px; right: 34%; top: 70px; }
+.sky .c2 { width: 40px; right: 84px; top: 82px; }
 .sky-night, .sky-dusk { --cloud: rgba(190, 180, 220, .55); }
 [data-weather=partly] .cloud, [data-weather=cloudy] .cloud, [data-weather=rainy] .cloud, [data-weather=stormy] .cloud, [data-weather=foggy] .cloud { display: block; }
 [data-weather=partly] .c2 { display: none; }
@@ -1050,3 +1068,26 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 
 input, select, textarea, button { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }
+
+/* ---------- Measuring board under the biggest fish ---------- */
+.board { display: none; }
+@media (min-width: 760px) {
+  .feature { grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1.4fr); }
+  .board { display: block; position: relative; height: 96px; margin-right: 8px; }
+  .board-plank {
+    position: absolute; left: 0; right: 0; bottom: 22px; height: 26px;
+    background:
+      repeating-linear-gradient(90deg, #4a2f18 0 2px, transparent 2px calc(100% / var(--ticks))) 0 0 / 100% 9px no-repeat,
+      repeating-linear-gradient(90deg, rgba(74, 47, 24, .55) 0 2px, transparent 2px calc(100% / var(--ticks) / 2)) 0 0 / 100% 5px no-repeat,
+      linear-gradient(#d9ac6b 0 4px, #c4924f 4px 20px, #a87739 20px);
+    box-shadow: 0 0 0 2px #2a1a0c, 4px 4px 0 2px var(--drop-color);
+  }
+  .board-fish { position: absolute; bottom: 48px; left: calc(var(--fill) - 70px); width: 70px; }
+  .board-fish svg { display: block; width: 100%; height: auto; scale: -1 1; }
+  .board-mark { position: absolute; left: var(--fill); bottom: 18px; height: 78px; width: 2px; background: var(--gold); }
+  .board-mark b {
+    position: absolute; top: -4px; left: 8px; white-space: nowrap;
+    font-family: var(--term); font-weight: 400; font-size: 1.25rem; color: var(--gold);
+  }
+  .board-scale { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-family: var(--term); color: var(--muted); font-size: 1rem; line-height: 1; }
+}
