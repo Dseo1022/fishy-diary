@@ -971,6 +971,70 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .pill-select .px { font-size: 1.15rem; }
 .pb-sticker .px { margin-right: 3px; }
 
+/* ---------- Catch celebration ---------- */
+.catch-fx { position: absolute; z-index: 25; width: 0; height: 0; pointer-events: none; }
+.fx-bobber {
+  position: absolute;
+  left: -8px; top: -30px;
+  width: 16px; height: 22px;
+  background: linear-gradient(var(--pink-deep) 0 50%, var(--ink-dark) 50% 56%, #fff 56%);
+  box-shadow: 0 0 0 3px var(--ink-dark);
+  clip-path: polygon(3px 0, 13px 0, 16px 3px, 16px 19px, 13px 22px, 3px 22px, 0 19px, 0 3px);
+  animation: bobber-in .7s cubic-bezier(.3, 1.4, .6, 1) both;
+}
+.fx-bobber::before { content: ""; position: absolute; left: 6px; top: -9px; width: 4px; height: 9px; background: var(--ink-dark); }
+@keyframes bobber-in {
+  0% { translate: 0 -60px; opacity: 0; }
+  30% { translate: 0 0; opacity: 1; }
+  45% { translate: 0 5px; }
+  60% { translate: 0 0; }
+  100% { translate: 0 2px; }
+}
+.splash .fx-bobber { animation: bobber-under .25s ease-in forwards; }
+@keyframes bobber-under { to { translate: 0 26px; opacity: 0; } }
+
+.fx-ring {
+  position: absolute;
+  left: -30px; top: -10px;
+  width: 60px; height: 20px;
+  border: 3px solid rgba(160, 225, 255, .9);
+  border-radius: 50%;
+  opacity: 0;
+}
+.splash .fx-ring { animation: ring 1s ease-out forwards; }
+.splash .fx-ring.r2 { animation-delay: .18s; }
+@keyframes ring { 0% { opacity: 1; scale: .4; } 100% { opacity: 0; scale: 3.2; } }
+
+.fx-drop, .fx-bit { position: absolute; left: -3px; top: -6px; opacity: 0; }
+.fx-drop { width: 6px; height: 6px; background: #bfeaff; box-shadow: 0 0 0 2px rgba(31, 106, 168, .5); }
+.fx-bit { width: 8px; height: 8px; background: var(--gold); }
+.fx-bit[style*="--c:1"] { background: var(--pink); }
+.fx-bit[style*="--c:2"] { background: var(--aqua); }
+.fx-bit[style*="--c:3"] { background: var(--mint); }
+.is-first .fx-bit[style*="--c:0"] { background: var(--lav); }
+.is-pb .fx-bit:nth-child(odd) { background: var(--gold); }
+.splash .fx-drop { animation: fly .8s cubic-bezier(.2, .7, .4, 1) forwards; }
+.splash .fx-bit { animation: fly 1.4s cubic-bezier(.15, .8, .35, 1) .25s forwards; }
+@keyframes fly {
+  0% { opacity: 1; translate: 0 0; rotate: 0deg; }
+  55% { opacity: 1; translate: calc(cos(var(--a)) * var(--d)) calc(sin(var(--a)) * var(--d)); }
+  100% { opacity: 0; translate: calc(cos(var(--a)) * var(--d) * 1.25) calc(sin(var(--a)) * var(--d) + 70px); rotate: 200deg; }
+}
+
+/* the new card waits under water, then rises out of the splash */
+.card.is-landing { opacity: 0; animation: none; }
+.card.is-rising { animation: rise-up .8s cubic-bezier(.25, 1.3, .5, 1) both; z-index: 3; }
+@keyframes rise-up {
+  0% { opacity: 0; transform: translateY(46px) scale(.6) rotate(-8deg); }
+  55% { opacity: 1; transform: translateY(-16px) scale(1.05) rotate(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+.card.is-rising .tape { animation: tape-slap .3s .55s cubic-bezier(.3, 1.5, .6, 1) backwards; }
+@keyframes tape-slap { from { opacity: 0; scale: 1.8; } }
+.card.is-rising .pb-sticker { animation: stamp .4s .85s cubic-bezier(.3, 1.6, .6, 1) backwards; }
+@keyframes stamp { from { opacity: 0; scale: 3; rotate: -25deg; } }
+.card.is-fresh { --bd: var(--gold); }
+
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -806,10 +806,68 @@
     renderAll();
 
     const best = personalBests().get(k);
-    if (!prev && !hadSpecies) toast(`Your first ${species} in the diary!`);
-    else if (!prev && best && best.id === c.id) toast(`New personal best ${species}!`, 3200);
+    const kind = !hadSpecies ? 'first' : best && best.id === c.id ? 'pb' : 'new';
+    if (!prev && kind === 'first') toast(`Your first ${species} in the diary!`);
+    else if (!prev && kind === 'pb') toast(`New personal best ${species}!`, 3200);
     else toast(prev ? 'Catch updated' : 'Nice catch!');
+    if (!prev) celebrate(c, kind);
   });
+
+  // ---------- Celebration when a new catch lands ----------
+  // The bobber goes under, the water splashes, and the new card rises out of it.
+  // A personal best also gets its trophy stamped on; a first-ever species gets confetti.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const burst = (n, cls, min, max, from, to) => Array.from({ length: n }, (_, i) => {
+    const a = from + (to - from) * (i + Math.random() * 0.6) / n;
+    const d = min + Math.random() * (max - min);
+    return `<span class="${cls}" style="--a:${a.toFixed(0)}deg;--d:${d.toFixed(0)}px;--c:${i % 4}"></span>`;
+  }).join('');
+
+  async function celebrate(c, kind) {
+    if (!$('#view-gallery').classList.contains('is-active')) switchView('gallery');
+    const find = () => gallery.querySelector(`[data-open="${CSS.escape(c.id)}"]`);
+    let card = find();
+    if (!card && filterSpecies !== 'all') {
+      filterSpecies = 'all';
+      prefs.set('filter', 'all');
+      renderFilter();
+      renderGallery();
+      card = find();
+    }
+    if (!card) return;
+
+    if (calm.matches) {
+      card.scrollIntoView({ block: 'center' });
+      card.classList.add('is-fresh');
+      setTimeout(() => card.classList.remove('is-fresh'), 2400);
+      return;
+    }
+
+    card.classList.add('is-landing');
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    await wait(500);
+
+    const r = card.getBoundingClientRect();
+    const fx = document.createElement('div');
+    fx.className = `catch-fx is-${kind}`;
+    fx.setAttribute('aria-hidden', 'true');
+    fx.style.left = (r.left + scrollX + r.width / 2) + 'px';
+    fx.style.top = (r.top + scrollY + r.height * 0.6) + 'px';
+    fx.innerHTML = '<span class="fx-ring"></span><span class="fx-ring r2"></span><span class="fx-bobber"></span>'
+      + burst(14, 'fx-drop', 40, 90, -165, -15)
+      + (kind === 'new' ? '' : burst(kind === 'pb' ? 26 : 18, 'fx-bit', 90, 190, -175, -5));
+    document.body.append(fx);
+
+    await wait(700);
+    fx.classList.add('splash');
+    try { navigator.vibrate?.(25); } catch (e) { /* not supported */ }
+    card.classList.replace('is-landing', 'is-rising');
+
+    await wait(1700);
+    fx.remove();
+    card.classList.remove('is-rising');
+  }
 
   async function deleteCatch(id) {
     const c = catches.find(x => x.id === id);
