@@ -78,7 +78,9 @@
   let filterSpecies = prefs.get('filter', 'all');
   let sortBy = prefs.get('sort', 'newest');
   let editingId = null;
-  let draftPhoto = null;   // { photo, thumb } data URLs
+  // { photo, thumb, src, edit }: photo/thumb are what gets saved; src is the unedited photo and
+  // edit the last crop/rotate/flip, so reopening the editor starts from the original, not a re-crop.
+  let draftPhoto = null;
   let draftCoords = null;  // { lat, lng }
   let photoBusy = false;
 
@@ -586,7 +588,7 @@
         : "This browser couldn't open that photo. Try a JPG or PNG.", true);
       return;
     }
-    draftPhoto = processed;
+    draftPhoto = { ...processed, src: processed.photo, edit: null };
     updatePhotoPreview();
     applyExif(meta);
   });
@@ -597,6 +599,37 @@
   const editorDialog = $('#editorDialog');
   const editorImg = $('#editorImg');
   let cropper = null;
+  let ratio = NaN;
+
+  const ratioValue = v => (v === 'free' ? NaN : parseFloat(v));
+  function setRatioChip(r) {
+    $$('input[name=ratio]', editorDialog).forEach(el => { el.checked = Number.isNaN(r) ? el.value === 'free' : Math.abs(ratioValue(el.value) - r) < 0.001; });
+  }
+
+  // Fit the whole (possibly turned) photo inside the stage. Cropper keeps the old scale when
+  // rotating, which pushes a sideways photo out of the frame.
+  function fitPhoto() {
+    const box = cropper.getContainerData();
+    const img = cropper.getImageData();
+    const sideways = Math.abs(img.rotate) % 180 === 90;
+    const w = sideways ? img.naturalHeight : img.naturalWidth;
+    const h = sideways ? img.naturalWidth : img.naturalHeight;
+    const k = Math.min(box.width / w, box.height / h);
+    // Cropper won't shrink the photo below the crop box, so lift the box off while resizing.
+    cropper.clear();
+    cropper.setCanvasData({ width: w * k, height: h * k, left: (box.width - w * k) / 2, top: (box.height - h * k) / 2 });
+    cropper.crop();
+  }
+
+  // The largest crop box of the chosen shape, centred on the photo.
+  function fullCropBox() {
+    const c = cropper.getCanvasData();
+    let w = c.width, h = c.height;
+    if (!Number.isNaN(ratio)) {
+      if (w / h > ratio) w = h * ratio; else h = w / ratio;
+    }
+    cropper.setCropBoxData({ left: c.left + (c.width - w) / 2, top: c.top + (c.height - h) / 2, width: w, height: h });
+  }
 
   function openEditor() {
     if (!draftPhoto) return;
@@ -604,20 +637,30 @@
       showExifNote("The photo editor needs internet and couldn't load. Try again when you're online.", true);
       return;
     }
-    $$('input[name=ratio]', editorDialog).forEach(r => { r.checked = r.value === 'free'; });
+    const edit = draftPhoto.edit;
+    ratio = edit ? edit.ratio : NaN;
+    setRatioChip(ratio);
     editorDialog.showModal();
     editorImg.onload = () => {
       if (cropper) cropper.destroy();
       cropper = new window.Cropper(editorImg, {
-        viewMode: 2,
+        viewMode: 1,
         dragMode: 'move',
+        aspectRatio: ratio,
         autoCropArea: 1,
         background: false,
         checkOrientation: false,
         toggleDragModeOnDblclick: false,
+        ready() {
+          if (!edit) return;
+          cropper.rotateTo(edit.data.rotate);
+          cropper.scale(edit.data.scaleX, edit.data.scaleY);
+          fitPhoto();
+          cropper.setData(edit.data);
+        },
       });
     };
-    editorImg.src = draftPhoto.photo;
+    editorImg.src = draftPhoto.src || draftPhoto.photo;
   }
 
   editorDialog.addEventListener('close', () => {
@@ -632,24 +675,34 @@
     const btn = e.target.closest('[data-tool]');
     if (!btn || !cropper) return;
     const { rotate, scaleX, scaleY } = cropper.getData();
-    // Cropper flips along the image's own axes, so swap them when the photo is turned sideways.
+    // Cropper flips along the photo's own axes, so swap them when the photo is turned sideways.
     const sideways = Math.abs(rotate) % 180 === 90;
     switch (btn.dataset.tool) {
-      case 'rotate-left': cropper.rotate(-90); break;
-      case 'rotate-right': cropper.rotate(90); break;
+      case 'rotate-left':
+      case 'rotate-right':
+        cropper.rotate(btn.dataset.tool === 'rotate-left' ? -90 : 90);
+        fitPhoto();
+        fullCropBox();
+        break;
       case 'flip-h': sideways ? cropper.scaleY(-scaleY) : cropper.scaleX(-scaleX); break;
       case 'flip-v': sideways ? cropper.scaleX(-scaleX) : cropper.scaleY(-scaleY); break;
       case 'reset':
-        cropper.reset();
+        ratio = NaN;
+        setRatioChip(ratio);
         cropper.setAspectRatio(NaN);
-        $$('input[name=ratio]', editorDialog).forEach(r => { r.checked = r.value === 'free'; });
+        cropper.rotateTo(0);
+        cropper.scale(1, 1);
+        fitPhoto();
+        fullCropBox();
         break;
     }
   });
 
   $('.editor-ratios').addEventListener('change', e => {
     if (!cropper || e.target.name !== 'ratio') return;
-    cropper.setAspectRatio(e.target.value === 'free' ? NaN : parseFloat(e.target.value));
+    ratio = ratioValue(e.target.value);
+    cropper.setAspectRatio(ratio);
+    fullCropBox();
   });
 
   $('#applyEdit').addEventListener('click', () => {
@@ -662,7 +715,12 @@
       imageSmoothingQuality: 'high',
     });
     if (!canvas || !canvas.width) return;
-    draftPhoto = { photo: shrink(canvas, 1280, 0.82), thumb: shrink(canvas, 480, 0.75) };
+    draftPhoto = {
+      src: draftPhoto.src || draftPhoto.photo,
+      edit: { data: cropper.getData(), ratio },
+      photo: shrink(canvas, 1280, 0.82),
+      thumb: shrink(canvas, 480, 0.75),
+    };
     updatePhotoPreview();
     editorDialog.close();
   });
@@ -732,7 +790,7 @@
   function openForm(c = null) {
     form.reset();
     editingId = c ? c.id : null;
-    draftPhoto = c && c.photo ? { photo: c.photo, thumb: c.thumb || c.photo } : null;
+    draftPhoto = c && c.photo ? { photo: c.photo, thumb: c.thumb || c.photo, src: c.photo, edit: null } : null;
     draftCoords = c && c.lat != null ? { lat: c.lat, lng: c.lng } : null;
 
     $('#formTitle').textContent = c ? 'Edit catch' : 'New catch!';
