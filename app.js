@@ -284,6 +284,53 @@
     document.querySelectorAll('.swimmer, .rays, .weeds, .crab').forEach(el => io.observe(el));
   }
 
+  // ---------- Sound effects (off until switched on) ----------
+  // Short pre-rendered clips from the SoundWeaver library (MIT), loaded only once sound is on.
+  const SFX = {
+    splash: ['pop-bubble', 0.38],
+    land: ['success-subtle-ping', 0.38],
+    pb: ['achievement', 0.5],
+    first: ['success-celebrate', 0.5],
+    tap: ['click-soft-tap', 0.35],
+    tab: ['tab-switch', 0.32],
+    save: ['success-subtle-ping', 0.38],
+    release: ['delete-soft-swipe', 0.4],
+  };
+  const MASTER = 0.6;
+  let soundOn = prefs.get('sound', false) === true;
+  const clips = {};
+  function loadSounds() {
+    for (const [file] of Object.values(SFX)) {
+      if (clips[file]) continue;
+      const a = new Audio('sounds/' + file + '.wav');
+      a.preload = 'auto';
+      clips[file] = a;
+    }
+  }
+  function play(name) {
+    if (!soundOn || !SFX[name]) return;
+    const [file, vol] = SFX[name];
+    loadSounds();
+    // A fresh copy for each play, so quick repeats overlap instead of cutting each other off.
+    const a = clips[file].cloneNode();
+    a.volume = vol * MASTER;
+    a.play().catch(() => { /* blocked until the page has been tapped */ });
+  }
+  function updateSoundUI() {
+    const btn = $('#soundToggle');
+    btn.setAttribute('aria-pressed', String(soundOn));
+    btn.title = soundOn ? 'Sound on' : 'Sound off';
+    btn.querySelector('use').setAttribute('href', soundOn ? '#i-sound-on' : '#i-sound-off');
+  }
+  $('#soundToggle').addEventListener('click', () => {
+    soundOn = !soundOn;
+    prefs.set('sound', soundOn);
+    updateSoundUI();
+    if (soundOn) { loadSounds(); play('tap'); }
+    toast(soundOn ? 'Sound on' : 'Sound off');
+  });
+  updateSoundUI();
+
   // ---------- Gallery ----------
   const SORTERS = {
     newest: (a, b) => timeOf(b) - timeOf(a),
@@ -462,6 +509,7 @@
 
   // ---------- Views ----------
   function switchView(name) {
+    if (!$('#view-' + name).classList.contains('is-active')) play('tab');
     $$('.view').forEach(v => v.classList.toggle('is-active', v.id === 'view-' + name));
     $$('.tab').forEach(t => t.classList.toggle('is-active', t.dataset.view === name));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -919,6 +967,7 @@
     if (!prev && kind === 'first') toast(`Your first ${species} in the diary!`);
     else if (!prev && kind === 'pb') toast(`New personal best ${species}!`, 3200);
     else toast(prev ? 'Catch updated' : 'Nice catch!');
+    if (prev) play('save');
     if (!prev) celebrate(c, kind);
   });
 
@@ -946,7 +995,9 @@
     }
     if (!card) return;
 
+    const fanfare = kind === 'pb' ? 'pb' : kind === 'first' ? 'first' : 'land';
     if (calm.matches) {
+      play(fanfare);
       card.scrollIntoView({ block: 'center' });
       card.classList.add('is-fresh');
       setTimeout(() => card.classList.remove('is-fresh'), 2400);
@@ -970,8 +1021,10 @@
 
     await wait(700);
     fx.classList.add('splash');
+    play('splash');
     try { navigator.vibrate?.(25); } catch (e) { /* not supported */ }
     card.classList.replace('is-landing', 'is-rising');
+    setTimeout(() => play(fanfare), 260);
 
     await wait(1700);
     fx.remove();
@@ -993,6 +1046,7 @@
     if (detailDialog.open) detailDialog.close();
     renderAll();
     toast('Catch released');
+    play('release');
   }
 
   $('#deleteBtn').addEventListener('click', () => editingId && deleteCatch(editingId));
@@ -1010,6 +1064,7 @@
   function openDetail(id) {
     const c = catches.find(x => x.id === id);
     if (!c) return;
+    play('tap');
     const best = personalBests().get(keyOf(c.species));
     const isPB = best && best.id === c.id;
     const w = WEATHER.find(x => x[0] === c.weather);
