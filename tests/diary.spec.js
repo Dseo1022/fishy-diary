@@ -39,7 +39,7 @@ test('editing a catch and releasing it', async ({ page }) => {
   page.once('dialog', d => d.accept());
   await cards(page).first().click();
   await detail.getByRole('button', { name: 'Delete' }).click();
-  await expect(toast(page)).toHaveText('Catch released');
+  await expect(toast(page)).toHaveText('Catch deleted');
   await expect(cards(page)).toHaveCount(0);
 });
 

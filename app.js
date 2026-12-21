@@ -138,15 +138,28 @@
   };
 
   // The biggest fish lies on a pixel measuring board, its nose at the length mark.
+  // The closest pixel sprite for a species name; the goldfish stands in for anything else.
+  const SPRITES = [
+    [/bass/, 'sp-bass', 27], [/bluegill|sunfish|pumpkinseed|crappie/, 'sp-bluegill', 24],
+    [/trout|char/, 'sp-trout', 27], [/catfish|bullhead/, 'sp-catfish', 28],
+    [/perch|walleye/, 'sp-perch', 26], [/pike|pickerel|musk/, 'sp-pike', 31], [/salmon/, 'sp-salmon', 27],
+  ];
+  function spriteFor(species) {
+    const s = String(species || '').toLowerCase();
+    const hit = SPRITES.find(([re]) => re.test(s));
+    return hit ? [hit[1], hit[2]] : ['fish-art', 26];
+  }
+
   function measureBoard(c) {
     if (c.lengthCm == null) return '';
+    const [sprite, w] = spriteFor(c.species);
     const imperial = units === 'imperial';
     const v = imperial ? c.lengthCm / 2.54 : c.lengthCm;
     const step = imperial ? 6 : 15;
     const max = Math.ceil((v * 1.12) / step) * step;
     const fill = Math.min(100, (v / max) * 100).toFixed(1);
     return `<span class="board" aria-hidden="true" style="--fill:${fill}%; --ticks:${max / step}">
-      <span class="board-fish"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></span>
+      <span class="board-fish"><svg viewBox="0 0 ${w} 16"><use href="#${sprite}"/></svg></span>
       <span class="board-mark"><b>${esc(U.len(c.lengthCm))}</b></span>
       <span class="board-plank"></span>
       <span class="board-scale"><span>0</span><span>${max} ${U.lenUnit()}</span></span>
@@ -357,7 +370,7 @@
     emptyState.hidden = list.length > 0;
     if (!catches.length) {
       $('#emptyTitle').textContent = 'No catches yet!';
-      $('#emptyText').innerHTML = 'Tap the big <b>+</b> button to log your first fish.';
+      $('#emptyText').textContent = 'Your catches will show up here.';
     } else if (!list.length) {
       $('#emptyTitle').textContent = 'Nothing here';
       $('#emptyText').textContent = 'No catches match this filter.';
@@ -414,7 +427,6 @@
         <button class="feature" type="button" data-open="${esc(biggest.id)}">
           <span class="thumb">${biggest.thumb || biggest.photo ? `<img src="${esc(biggest.thumb || biggest.photo)}" alt="" loading="lazy" decoding="async">` : fishSvg('')}</span>
           <span>
-            <span class="ribbon">All-time champ</span>
             <div class="name">${esc(biggest.species)}</div>
             <div class="size">${sizeHTML(biggest)}</div>
             <div class="when">${esc(fmtDate(biggest))}${biggest.location && !COORD_RE.test(biggest.location) ? ' · ' + esc(biggest.location) : ''}</div>
@@ -987,7 +999,7 @@
 
   async function deleteCatch(id) {
     const c = catches.find(x => x.id === id);
-    if (!c || !confirm(`Release this ${c.species} from your diary? This can't be undone.`)) return;
+    if (!c || !confirm(`Delete this ${c.species} from your diary? This can't be undone.`)) return;
     try {
       await store.del(id);
     } catch (err) {
@@ -999,7 +1011,7 @@
     if (catchDialog.open) catchDialog.close();
     if (detailDialog.open) detailDialog.close();
     renderAll();
-    toast('Catch released');
+    toast('Catch deleted');
   }
 
   $('#deleteBtn').addEventListener('click', () => editingId && deleteCatch(editingId));
