@@ -5,14 +5,14 @@
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
   const WEATHER = [
-    ['sunny', '☀️', 'Sunny'],
-    ['partly', '⛅', 'Partly cloudy'],
-    ['cloudy', '☁️', 'Cloudy'],
-    ['rainy', '🌧️', 'Rainy'],
-    ['windy', '🌬️', 'Windy'],
-    ['foggy', '🌫️', 'Foggy'],
-    ['stormy', '⛈️', 'Stormy'],
-    ['snowy', '❄️', 'Snowy'],
+    ['sunny', 'sun', 'Sunny'],
+    ['partly', 'partly', 'Partly cloudy'],
+    ['cloudy', 'cloud', 'Cloudy'],
+    ['rainy', 'rain', 'Rainy'],
+    ['windy', 'wind', 'Windy'],
+    ['foggy', 'fog', 'Foggy'],
+    ['stormy', 'storm', 'Stormy'],
+    ['snowy', 'snow', 'Snowy'],
   ];
   const COMMON_SPECIES = ['Largemouth Bass', 'Smallmouth Bass', 'Bluegill', 'Crappie', 'Pumpkinseed', 'Rainbow Trout',
     'Brown Trout', 'Brook Trout', 'Yellow Perch', 'Walleye', 'Northern Pike', 'Muskie', 'Channel Catfish', 'Carp',
@@ -78,7 +78,9 @@
   let filterSpecies = prefs.get('filter', 'all');
   let sortBy = prefs.get('sort', 'newest');
   let editingId = null;
-  let draftPhoto = null;   // { photo, thumb } data URLs
+  // { photo, thumb, src, edit }: photo/thumb are what gets saved; src is the unedited photo and
+  // edit the last crop/rotate/flip, so reopening the editor starts from the original, not a re-crop.
+  let draftPhoto = null;
   let draftCoords = null;  // { lat, lng }
   let photoBusy = false;
 
@@ -135,11 +137,22 @@
     wtUnit: () => units === 'imperial' ? 'lb' : 'kg',
   };
 
+  // Pixel icons from the sprite sheet in index.html (emoji clash with the pixel art).
+  const ico = (name, cls = '') => `<svg class="px${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
   function sizeText(c) {
     const parts = [];
-    if (c.lengthCm != null) parts.push('📏 ' + U.len(c.lengthCm));
-    if (c.weightKg != null) parts.push('⚖️ ' + U.wt(c.weightKg));
-    return parts.join(' · ') || 'size not logged';
+    if (c.lengthCm != null) parts.push(U.len(c.lengthCm));
+    if (c.weightKg != null) parts.push(U.wt(c.weightKg));
+    return parts.join(', ') || 'no size yet';
+  }
+
+  // Same as sizeText, with icons; a catch without a size gets a nudge to add one.
+  function sizeHTML(c) {
+    const parts = [];
+    if (c.lengthCm != null) parts.push(`<span class="sz">${ico('ruler', 'wide')}${esc(U.len(c.lengthCm))}</span>`);
+    if (c.weightKg != null) parts.push(`<span class="sz">${ico('weight')}${esc(U.wt(c.weightKg))}</span>`);
+    return parts.join(' ') || `<span class="add-size">${ico('ruler', 'wide')}Add a size</span>`;
   }
 
   function hashOf(id) {
@@ -193,6 +206,56 @@
     return bests;
   }
 
+  // ---------- Lake depth ----------
+  const SEASONS = ['Winter', 'Winter', 'Spring', 'Spring', 'Spring', 'Summer', 'Summer', 'Summer', 'Fall', 'Fall', 'Fall', 'Winter'];
+  function seasonOf(c) {
+    const d = new Date(timeOf(c));
+    const m = d.getMonth();
+    const y = d.getFullYear();
+    const name = SEASONS[m];
+    if (name !== 'Winter') return { key: y + '-' + name, label: name + ' ' + y };
+    const start = m === 11 ? y : y - 1;
+    return { key: start + '-Winter', label: 'Winter ' + start + '–' + String(start + 1).slice(2) };
+  }
+
+  const gauge = $('#gauge');
+  let gaugeMarks = [];
+  function buildGauge() {
+    const marks = $$('#gallery .season');
+    const onGallery = $('#view-gallery').classList.contains('is-active');
+    gauge.hidden = !onGallery || marks.length < 2;
+    if (gauge.hidden) { gaugeMarks = []; return; }
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    gaugeMarks = marks.map(el => ({
+      el,
+      label: el.dataset.season,
+      at: Math.min(1, Math.max(0, (el.getBoundingClientRect().top + scrollY - innerHeight * 0.4) / max)),
+    }));
+    $('#gaugeTicks').innerHTML = gaugeMarks.map((m, i) =>
+      `<div class="gauge-tick" data-i="${i}" style="top:${(m.at * 100).toFixed(2)}%"><span>${esc(m.label)}</span></div>`).join('');
+    moveGauge();
+  }
+  function moveGauge() {
+    if (gauge.hidden) return;
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    const f = Math.min(1, Math.max(0, scrollY / max));
+    $('#gaugeBob').style.top = (f * 100).toFixed(2) + '%';
+    let now = 0;
+    gaugeMarks.forEach((m, i) => { if (m.el.getBoundingClientRect().top < innerHeight * 0.5) now = i; });
+    $$('#gaugeTicks .gauge-tick').forEach((t, i) => t.classList.toggle('is-now', i === now));
+  }
+  let gaugeQueued = false;
+  addEventListener('scroll', () => {
+    if (gaugeQueued) return;
+    gaugeQueued = true;
+    requestAnimationFrame(() => { gaugeQueued = false; moveGauge(); });
+  }, { passive: true });
+  addEventListener('resize', () => requestAnimationFrame(buildGauge));
+  gauge.addEventListener('click', e => {
+    const t = e.target.closest('.gauge-tick');
+    if (t) gaugeMarks[+t.dataset.i]?.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   // ---------- Gallery ----------
   const SORTERS = {
     newest: (a, b) => timeOf(b) - timeOf(a),
@@ -204,7 +267,7 @@
   function renderFilter() {
     const groups = [...groupBySpecies(catches).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
     if (filterSpecies !== 'all' && !groups.some(([k]) => k === filterSpecies)) filterSpecies = 'all';
-    filterSel.innerHTML = `<option value="all">All species (${catches.length})</option>` +
+    filterSel.innerHTML = `<option value="all">All fish (${catches.length})</option>` +
       groups.map(([k, g]) => `<option value="${esc(k)}">${esc(g.name)} (${g.list.length})</option>`).join('');
     filterSel.value = filterSpecies;
   }
@@ -219,11 +282,11 @@
         style="--tilt:${tilt}deg; --tape:${TAPES[h % TAPES.length]}; --tape-tilt:${tapeTilt}deg; --i:${Math.min(i, 12)}"
         aria-label="${esc(c.species)}, ${esc(sizeText(c))}">
         <span class="tape" aria-hidden="true"></span>
-        ${isPB ? '<span class="pb-sticker">🏆 PB</span>' : ''}
+        ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
         <span class="photo">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : fishSvg('ph-fish')}</span>
         <span class="caption">
           <span class="species">${esc(c.species)}</span>
-          <span class="sizes">${esc(sizeText(c))}</span>
+          <span class="sizes">${sizeHTML(c)}</span>
           <span class="date">${esc(fmtDate(c))}</span>
         </span>
       </button>`;
@@ -235,8 +298,33 @@
       .filter(c => filterSpecies === 'all' || keyOf(c.species) === filterSpecies)
       .sort(SORTERS[sortBy] || SORTERS.newest);
 
-    gallery.innerHTML = list.map((c, i) => cardHTML(c, i, pbIds.has(c.id))).join('');
+    // Sorted by date, the gallery reads as a dive: each season is a layer of the lake.
+    const byDate = sortBy === 'newest' || sortBy === 'oldest';
+    const perSeason = new Map();
+    if (byDate) for (const c of list) { const k = seasonOf(c).key; perSeason.set(k, (perSeason.get(k) || 0) + 1); }
+    let lastSeason = null;
+    gallery.innerHTML = list.map((c, i) => {
+      let marker = '';
+      if (byDate) {
+        const s = seasonOf(c);
+        if (s.key !== lastSeason) {
+          lastSeason = s.key;
+          const n = perSeason.get(s.key);
+          marker = `<h3 class="season" data-season="${esc(s.label)}">${esc(s.label)}<small>${n} ${n === 1 ? 'catch' : 'catches'}</small></h3>`;
+        }
+      }
+      return marker + cardHTML(c, i, pbIds.has(c.id));
+    }).join('');
     $('#catchCount').textContent = list.length;
+
+    const bed = $('#lakebed');
+    bed.hidden = !(byDate && list.length);
+    if (!bed.hidden) {
+      const last = list[list.length - 1];
+      const which = sortBy === 'newest' ? 'Your first catch' : 'Your latest catch';
+      $('#lakebedText').innerHTML = `You've reached the lakebed. ${which}: <b>${esc(last.species)}</b>, ${esc(fmtDate(last))}.`;
+    }
+    requestAnimationFrame(buildGauge);
 
     emptyState.hidden = list.length > 0;
     if (!catches.length) {
@@ -287,32 +375,32 @@
 
     statsBody.innerHTML = `
       <div class="stat-grid">
-        <div class="stat"><div class="ico">🐟</div><div class="val">${catches.length}</div><div class="lbl">total ${catches.length === 1 ? 'catch' : 'catches'}</div></div>
-        <div class="stat"><div class="ico">🌈</div><div class="val">${groups.length}</div><div class="lbl">${groups.length === 1 ? 'species' : 'different species'}</div></div>
-        <div class="stat"><div class="ico">💖</div><div class="val sm">${esc(topLabel)}</div><div class="lbl">most caught · ${plural(topCount, 'catch', 'catches')}</div></div>
-        <div class="stat"><div class="ico">🎣</div><div class="val sm">${favBait ? esc(favBait.name) : '—'}</div><div class="lbl">${favBait ? `favorite bait · ${favBait.n}×` : 'favorite bait'}</div></div>
+        <div class="stat"><div class="ico">${ico('fish', 'wide')}</div><div class="val">${catches.length}</div><div class="lbl">total ${catches.length === 1 ? 'catch' : 'catches'}</div></div>
+        <div class="stat"><div class="ico">${ico('rainbow', 'wide')}</div><div class="val">${groups.length}</div><div class="lbl">${groups.length === 1 ? 'species' : 'different species'}</div></div>
+        <div class="stat"><div class="ico">${ico('heart')}</div><div class="val sm">${esc(topLabel)}</div><div class="lbl">most caught · ${plural(topCount, 'catch', 'catches')}</div></div>
+        <div class="stat"><div class="ico">${ico('hook')}</div><div class="val sm">${favBait ? esc(favBait.name) : '—'}</div><div class="lbl">${favBait ? `favorite bait · ${favBait.n}×` : 'favorite bait'}</div></div>
       </div>
 
       ${biggest ? `
-        <h3 class="stats-h">🏅 Biggest fish</h3>
+        <h3 class="stats-h">${ico('medal')} Biggest fish</h3>
         <button class="feature" type="button" data-open="${esc(biggest.id)}">
           <span class="thumb">${biggest.thumb || biggest.photo ? `<img src="${esc(biggest.thumb || biggest.photo)}" alt="">` : fishSvg('')}</span>
           <span>
             <span class="ribbon">All-time champ</span>
             <div class="name">${esc(biggest.species)}</div>
-            <div class="size">${esc(sizeText(biggest))}</div>
+            <div class="size">${sizeHTML(biggest)}</div>
             <div class="when">${esc(fmtDate(biggest))}${biggest.location ? ' · ' + esc(biggest.location) : ''}</div>
           </span>
         </button>` : ''}
 
-      <h3 class="stats-h">🏆 Personal bests</h3>
+      <h3 class="stats-h">${ico('trophy')} Personal bests</h3>
       ${pbRows.length ? `<div class="pb-list">
         ${pbRows.map(({ g, best }) => `
           <button class="pb-item" type="button" data-open="${esc(best.id)}">
             <span class="rosette">${best.thumb || best.photo ? `<img src="${esc(best.thumb || best.photo)}" alt="">` : fishSvg('')}</span>
             <span class="pb-text">
               <strong>${esc(g.name)}</strong>
-              <span class="size">${esc(sizeText(best))}</span>
+              <span class="size">${sizeHTML(best)}</span>
               <small>caught ${g.list.length}× · PB on ${esc(fmtDate(best))}</small>
             </span>
           </button>`).join('')}
@@ -348,6 +436,7 @@
     $$('.view').forEach(v => v.classList.toggle('is-active', v.id === 'view-' + name));
     $$('.tab').forEach(t => t.classList.toggle('is-active', t.dataset.view === name));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(buildGauge);
   }
 
   function updateUnitUI() {
@@ -378,7 +467,7 @@
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#1a3270';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', quality);
@@ -414,7 +503,7 @@
     } catch (err) {
       // Safari can show HEIC natively; other browsers need it converted first.
       if (!isHeic(file)) throw err;
-      $('#photoBusy').textContent = 'Converting HEIC photo… 💦';
+      $('#photoBusy').textContent = 'Converting HEIC photo…';
       img = await loadImage(await heicToJpeg(file));
     }
     return { photo: shrink(img, 1280, 0.82), thumb: shrink(img, 480, 0.75) };
@@ -450,7 +539,7 @@
 
   function applyExif(meta) {
     if (!window.exifr) {
-      showExifNote("📷 Couldn't load the photo reader (are you offline?) — fill in the details by hand.", true);
+      showExifNote("The photo reader needs internet and couldn't load. Fill in the details by hand.", true);
       return;
     }
     const found = [];
@@ -466,8 +555,8 @@
       found.push('location');
       updateCoordsLine();
     }
-    if (found.length) showExifNote(`✨ Filled in the ${found.join(' and ')} from your photo!`);
-    else showExifNote('📷 No date or GPS info in this photo — fill those in by hand.', true);
+    if (found.length) showExifNote(`Filled in the ${found.join(' and ')} from your photo!`);
+    else showExifNote('This photo has no date or GPS info, so fill those in by hand.', true);
   }
 
   function updatePhotoPreview() {
@@ -481,7 +570,7 @@
 
   function setPhotoBusy(busy) {
     photoBusy = busy;
-    if (busy) $('#photoBusy').textContent = 'Reading photo… 💦';
+    if (busy) $('#photoBusy').textContent = 'Reading photo…';
     $('#photoBusy').hidden = !busy;
     $('#saveBtn').disabled = busy;
   }
@@ -495,11 +584,11 @@
     setPhotoBusy(false);
     if (!processed) {
       showExifNote(isHeic(file)
-        ? "🙈 Couldn't convert that HEIC photo (the converter needs internet). Try again online, or use a JPG."
-        : "🙈 This browser couldn't open that photo. Try a JPG or PNG.", true);
+        ? "Couldn't convert that HEIC photo because the converter needs internet. Try again online, or use a JPG."
+        : "This browser couldn't open that photo. Try a JPG or PNG.", true);
       return;
     }
-    draftPhoto = processed;
+    draftPhoto = { ...processed, src: processed.photo, edit: null };
     updatePhotoPreview();
     applyExif(meta);
   });
@@ -510,27 +599,68 @@
   const editorDialog = $('#editorDialog');
   const editorImg = $('#editorImg');
   let cropper = null;
+  let ratio = NaN;
+
+  const ratioValue = v => (v === 'free' ? NaN : parseFloat(v));
+  function setRatioChip(r) {
+    $$('input[name=ratio]', editorDialog).forEach(el => { el.checked = Number.isNaN(r) ? el.value === 'free' : Math.abs(ratioValue(el.value) - r) < 0.001; });
+  }
+
+  // Fit the whole (possibly turned) photo inside the stage. Cropper keeps the old scale when
+  // rotating, which pushes a sideways photo out of the frame.
+  function fitPhoto() {
+    const box = cropper.getContainerData();
+    const img = cropper.getImageData();
+    const sideways = Math.abs(img.rotate) % 180 === 90;
+    const w = sideways ? img.naturalHeight : img.naturalWidth;
+    const h = sideways ? img.naturalWidth : img.naturalHeight;
+    const k = Math.min(box.width / w, box.height / h);
+    // Cropper won't shrink the photo below the crop box, so lift the box off while resizing.
+    cropper.clear();
+    cropper.setCanvasData({ width: w * k, height: h * k, left: (box.width - w * k) / 2, top: (box.height - h * k) / 2 });
+    cropper.crop();
+  }
+
+  // The largest crop box of the chosen shape, centred on the photo.
+  function fullCropBox() {
+    const c = cropper.getCanvasData();
+    let w = c.width, h = c.height;
+    if (!Number.isNaN(ratio)) {
+      if (w / h > ratio) w = h * ratio; else h = w / ratio;
+    }
+    cropper.setCropBoxData({ left: c.left + (c.width - w) / 2, top: c.top + (c.height - h) / 2, width: w, height: h });
+  }
 
   function openEditor() {
     if (!draftPhoto) return;
     if (!window.Cropper) {
-      showExifNote("✂️ The photo editor couldn't load (are you offline?). Try again with internet.", true);
+      showExifNote("The photo editor needs internet and couldn't load. Try again when you're online.", true);
       return;
     }
-    $$('input[name=ratio]', editorDialog).forEach(r => { r.checked = r.value === 'free'; });
+    const edit = draftPhoto.edit;
+    ratio = edit ? edit.ratio : NaN;
+    setRatioChip(ratio);
     editorDialog.showModal();
     editorImg.onload = () => {
       if (cropper) cropper.destroy();
       cropper = new window.Cropper(editorImg, {
-        viewMode: 2,
+        viewMode: 1,
         dragMode: 'move',
+        aspectRatio: ratio,
         autoCropArea: 1,
         background: false,
         checkOrientation: false,
         toggleDragModeOnDblclick: false,
+        ready() {
+          if (!edit) return;
+          cropper.rotateTo(edit.data.rotate);
+          cropper.scale(edit.data.scaleX, edit.data.scaleY);
+          fitPhoto();
+          cropper.setData(edit.data);
+        },
       });
     };
-    editorImg.src = draftPhoto.photo;
+    editorImg.src = draftPhoto.src || draftPhoto.photo;
   }
 
   editorDialog.addEventListener('close', () => {
@@ -545,24 +675,34 @@
     const btn = e.target.closest('[data-tool]');
     if (!btn || !cropper) return;
     const { rotate, scaleX, scaleY } = cropper.getData();
-    // Cropper flips along the image's own axes, so swap them when the photo is turned sideways.
+    // Cropper flips along the photo's own axes, so swap them when the photo is turned sideways.
     const sideways = Math.abs(rotate) % 180 === 90;
     switch (btn.dataset.tool) {
-      case 'rotate-left': cropper.rotate(-90); break;
-      case 'rotate-right': cropper.rotate(90); break;
+      case 'rotate-left':
+      case 'rotate-right':
+        cropper.rotate(btn.dataset.tool === 'rotate-left' ? -90 : 90);
+        fitPhoto();
+        fullCropBox();
+        break;
       case 'flip-h': sideways ? cropper.scaleY(-scaleY) : cropper.scaleX(-scaleX); break;
       case 'flip-v': sideways ? cropper.scaleX(-scaleX) : cropper.scaleY(-scaleY); break;
       case 'reset':
-        cropper.reset();
+        ratio = NaN;
+        setRatioChip(ratio);
         cropper.setAspectRatio(NaN);
-        $$('input[name=ratio]', editorDialog).forEach(r => { r.checked = r.value === 'free'; });
+        cropper.rotateTo(0);
+        cropper.scale(1, 1);
+        fitPhoto();
+        fullCropBox();
         break;
     }
   });
 
   $('.editor-ratios').addEventListener('change', e => {
     if (!cropper || e.target.name !== 'ratio') return;
-    cropper.setAspectRatio(e.target.value === 'free' ? NaN : parseFloat(e.target.value));
+    ratio = ratioValue(e.target.value);
+    cropper.setAspectRatio(ratio);
+    fullCropBox();
   });
 
   $('#applyEdit').addEventListener('click', () => {
@@ -570,12 +710,17 @@
     const canvas = cropper.getCroppedCanvas({
       maxWidth: 1280,
       maxHeight: 1280,
-      fillColor: '#fff',
+      fillColor: '#1a3270',
       imageSmoothingEnabled: true,
       imageSmoothingQuality: 'high',
     });
     if (!canvas || !canvas.width) return;
-    draftPhoto = { photo: shrink(canvas, 1280, 0.82), thumb: shrink(canvas, 480, 0.75) };
+    draftPhoto = {
+      src: draftPhoto.src || draftPhoto.photo,
+      edit: { data: cropper.getData(), ratio },
+      photo: shrink(canvas, 1280, 0.82),
+      thumb: shrink(canvas, 480, 0.75),
+    };
     updatePhotoPreview();
     editorDialog.close();
   });
@@ -596,7 +741,7 @@
       coordsLine.hidden = true;
       return;
     }
-    coordsLine.innerHTML = `<span>📍 ${esc(fmtCoords(draftCoords))}</span>
+    coordsLine.innerHTML = `<span>${ico('pin')} ${esc(fmtCoords(draftCoords))}</span>
       <a href="${esc(mapUrl(draftCoords))}" target="_blank" rel="noopener">Open map</a>
       <button type="button" class="link-btn" id="clearCoords">Forget GPS</button>`;
     coordsLine.hidden = false;
@@ -616,8 +761,8 @@
       return;
     }
     btn.disabled = true;
-    btn.textContent = '📍 …';
-    const done = () => { btn.disabled = false; btn.textContent = '📍 Here'; };
+    btn.innerHTML = ico('pin') + ' …';
+    const done = () => { btn.disabled = false; btn.innerHTML = ico('pin') + ' Here'; };
     navigator.geolocation.getCurrentPosition(pos => {
       draftCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       if (!locInput.value.trim() || COORD_RE.test(locInput.value)) locInput.value = fmtCoords(draftCoords);
@@ -631,8 +776,8 @@
 
   // ---------- Weather chips (tap again to unselect) ----------
   const chipWrap = $('#weatherChips');
-  chipWrap.innerHTML = WEATHER.map(([v, ico, label]) =>
-    `<label class="chip"><input type="radio" name="weather" value="${v}"><span>${ico} ${label}</span></label>`).join('');
+  chipWrap.innerHTML = WEATHER.map(([v, icon, label]) =>
+    `<label class="chip"><input type="radio" name="weather" value="${v}"><span>${ico(icon)} ${label}</span></label>`).join('');
   const syncWeatherFlags = () => $$('input[name=weather]', chipWrap).forEach(r => { r.dataset.was = r.checked ? '1' : ''; });
   chipWrap.addEventListener('click', e => {
     const r = e.target.closest('input[type=radio]');
@@ -645,7 +790,7 @@
   function openForm(c = null) {
     form.reset();
     editingId = c ? c.id : null;
-    draftPhoto = c && c.photo ? { photo: c.photo, thumb: c.thumb || c.photo } : null;
+    draftPhoto = c && c.photo ? { photo: c.photo, thumb: c.thumb || c.photo, src: c.photo, edit: null } : null;
     draftCoords = c && c.lat != null ? { lat: c.lat, lng: c.lng } : null;
 
     $('#formTitle').textContent = c ? 'Edit catch' : 'New catch!';
@@ -709,7 +854,7 @@
       await store.put(c);
     } catch (err) {
       console.error(err);
-      toast("😢 Couldn't save — your browser storage may be full.", 4000);
+      toast("Couldn't save. Your browser storage may be full.", 4000);
       return;
     }
 
@@ -719,10 +864,68 @@
     renderAll();
 
     const best = personalBests().get(k);
-    if (!prev && !hadSpecies) toast(`🎉 Your first ${species} in the diary!`);
-    else if (!prev && best && best.id === c.id) toast(`🏆 New personal best ${species}!`, 3200);
-    else toast(prev ? 'Catch updated 🐟' : 'Nice catch! 🎣');
+    const kind = !hadSpecies ? 'first' : best && best.id === c.id ? 'pb' : 'new';
+    if (!prev && kind === 'first') toast(`Your first ${species} in the diary!`);
+    else if (!prev && kind === 'pb') toast(`New personal best ${species}!`, 3200);
+    else toast(prev ? 'Catch updated' : 'Nice catch!');
+    if (!prev) celebrate(c, kind);
   });
+
+  // ---------- Celebration when a new catch lands ----------
+  // The bobber goes under, the water splashes, and the new card rises out of it.
+  // A personal best also gets its trophy stamped on; a first-ever species gets confetti.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const burst = (n, cls, min, max, from, to) => Array.from({ length: n }, (_, i) => {
+    const a = from + (to - from) * (i + Math.random() * 0.6) / n;
+    const d = min + Math.random() * (max - min);
+    return `<span class="${cls}" style="--a:${a.toFixed(0)}deg;--d:${d.toFixed(0)}px;--c:${i % 4}"></span>`;
+  }).join('');
+
+  async function celebrate(c, kind) {
+    if (!$('#view-gallery').classList.contains('is-active')) switchView('gallery');
+    const find = () => gallery.querySelector(`[data-open="${CSS.escape(c.id)}"]`);
+    let card = find();
+    if (!card && filterSpecies !== 'all') {
+      filterSpecies = 'all';
+      prefs.set('filter', 'all');
+      renderFilter();
+      renderGallery();
+      card = find();
+    }
+    if (!card) return;
+
+    if (calm.matches) {
+      card.scrollIntoView({ block: 'center' });
+      card.classList.add('is-fresh');
+      setTimeout(() => card.classList.remove('is-fresh'), 2400);
+      return;
+    }
+
+    card.classList.add('is-landing');
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    await wait(500);
+
+    const r = card.getBoundingClientRect();
+    const fx = document.createElement('div');
+    fx.className = `catch-fx is-${kind}`;
+    fx.setAttribute('aria-hidden', 'true');
+    fx.style.left = (r.left + scrollX + r.width / 2) + 'px';
+    fx.style.top = (r.top + scrollY + r.height * 0.6) + 'px';
+    fx.innerHTML = '<span class="fx-ring"></span><span class="fx-ring r2"></span><span class="fx-bobber"></span>'
+      + burst(14, 'fx-drop', 40, 90, -165, -15)
+      + (kind === 'new' ? '' : burst(kind === 'pb' ? 26 : 18, 'fx-bit', 90, 190, -175, -5));
+    document.body.append(fx);
+
+    await wait(700);
+    fx.classList.add('splash');
+    try { navigator.vibrate?.(25); } catch (e) { /* not supported */ }
+    card.classList.replace('is-landing', 'is-rising');
+
+    await wait(1700);
+    fx.remove();
+    card.classList.remove('is-rising');
+  }
 
   async function deleteCatch(id) {
     const c = catches.find(x => x.id === id);
@@ -731,19 +934,28 @@
       await store.del(id);
     } catch (err) {
       console.error(err);
-      toast("Couldn't delete that one 😿");
+      toast("Couldn't delete that one");
       return;
     }
     catches = catches.filter(x => x.id !== id);
     if (catchDialog.open) catchDialog.close();
     if (detailDialog.open) detailDialog.close();
     renderAll();
-    toast('Catch released 💦');
+    toast('Catch released');
   }
 
   $('#deleteBtn').addEventListener('click', () => editingId && deleteCatch(editingId));
 
   // ---------- Detail view ----------
+  // ---------- Sky at catch time ----------
+  const SKY_TITLES = { dawn: 'Caught at dawn', day: 'Caught in daylight', dusk: 'Caught at dusk', night: 'Caught at night' };
+  function skyPhase(h) {
+    if (h >= 5 && h < 8) return 'dawn';
+    if (h >= 8 && h < 17) return 'day';
+    if (h >= 17 && h < 21) return 'dusk';
+    return 'night';
+  }
+
   function openDetail(id) {
     const c = catches.find(x => x.id === id);
     if (!c) return;
@@ -753,9 +965,15 @@
     const coords = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
     const where = c.location || (coords ? fmtCoords(coords) : '');
 
+    // The sheet's header is the sky at the hour this fish was caught.
+    const phase = c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : null;
+    const headClass = phase ? `sheet-head sky sky-${phase}` : 'sheet-head';
+    const headTitle = phase ? SKY_TITLES[phase] : 'Catch details';
+    const skyArt = phase ? `<span class="sky-art" aria-hidden="true"><span class="orb"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="rain"></span></span>` : '';
     detailBody.innerHTML = `
-      <div class="sheet-head">
-        <h2>Catch details</h2>
+      <div class="${headClass}" data-weather="${esc(c.weather || '')}">
+        ${skyArt}
+        <h2>${headTitle}</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
       </div>
       <div class="detail-photo">
@@ -763,21 +981,21 @@
       </div>
       <div class="detail-title">
         <h3>${esc(c.species)}</h3>
-        ${isPB ? '<span class="badge-pb">🏆 Personal best</span>' : ''}
+        ${isPB ? `<span class="badge-pb">${ico('trophy')} Personal best</span>` : ''}
       </div>
       <div class="facts">
-        <div class="fact"><div class="k">📏 Length</div><div class="v">${c.lengthCm != null ? esc(U.len(c.lengthCm)) : '—'}</div></div>
-        <div class="fact"><div class="k">⚖️ Weight</div><div class="v">${c.weightKg != null ? esc(U.wt(c.weightKg)) : '—'}</div></div>
-        <div class="fact wide"><div class="k">📅 When</div><div class="v">${esc(fmtDate(c, true)) || '—'}</div></div>
-        <div class="fact wide"><div class="k">📍 Where</div><div class="v">${esc(where) || '—'}
+        <div class="fact"><div class="k">${ico('ruler', 'wide')} Length</div><div class="v">${c.lengthCm != null ? esc(U.len(c.lengthCm)) : '<button type="button" class="link-btn" data-edit>Add length</button>'}</div></div>
+        <div class="fact"><div class="k">${ico('weight')} Weight</div><div class="v">${c.weightKg != null ? esc(U.wt(c.weightKg)) : '<button type="button" class="link-btn" data-edit>Add weight</button>'}</div></div>
+        <div class="fact wide"><div class="k">${ico('calendar')} When</div><div class="v">${esc(fmtDate(c, true)) || '—'}</div></div>
+        <div class="fact wide"><div class="k">${ico('pin')} Where</div><div class="v">${esc(where) || '—'}
           ${coords ? ` · <a href="${esc(mapUrl(coords))}" target="_blank" rel="noopener">Open map</a>` : ''}</div></div>
-        <div class="fact"><div class="k">🎣 Bait / lure</div><div class="v">${esc(c.bait) || '—'}</div></div>
-        <div class="fact"><div class="k">${w ? w[1] : '🌤️'} Weather</div><div class="v">${w ? w[2] : '—'}</div></div>
+        <div class="fact"><div class="k">${ico('hook')} Bait / lure</div><div class="v">${esc(c.bait) || '—'}</div></div>
+        <div class="fact"><div class="k">${ico(w ? w[1] : 'partly')} Weather</div><div class="v">${w ? w[2] : '—'}</div></div>
       </div>
       ${c.note ? `<div class="note-paper">${esc(c.note)}</div>` : ''}
       <div class="sheet-foot">
         <button type="button" class="btn btn-danger" data-delete>Delete</button>
-        <button type="button" class="btn btn-primary" data-edit>✏️ Edit</button>
+        <button type="button" class="btn btn-primary" data-edit>${ico('pencil')} Edit</button>
       </div>`;
     detailBody.dataset.id = c.id;
     detailDialog.showModal();
@@ -818,17 +1036,17 @@
   }
 
   $('#exportBtn').addEventListener('click', () => {
-    if (!catches.length) { toast('Nothing to back up yet 🐟'); return; }
+    if (!catches.length) { toast('Nothing to back up yet'); return; }
     const data = { app: 'fishy-diary', version: 1, exportedAt: new Date().toISOString(), catches };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fishy-diary-${toLocalInput(new Date()).slice(0, 10)}.json`;
+    a.download = `fishbytes-${toLocalInput(new Date()).slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('Backup saved 💾');
+    toast('Backup saved');
   });
 
   $('#importInput').addEventListener('change', async e => {
@@ -850,10 +1068,10 @@
         count++;
       }
       renderAll();
-      toast(`Restored ${plural(count, 'catch', 'catches')} 🎉`);
+      toast(`Restored ${plural(count, 'catch', 'catches')}`);
     } catch (err) {
       console.error(err);
-      toast("That doesn't look like a Fishy Diary backup 🤔", 3500);
+      toast("That doesn't look like a FishBytes backup", 3500);
     }
   });
 
@@ -924,7 +1142,7 @@
           .map(sanitize);
       } catch (err) {
         console.error(err);
-        toast("Couldn't load the sample diary 😿", 5000);
+        toast("Couldn't load the sample diary", 5000);
       }
       renderAll();
       return;
@@ -936,7 +1154,7 @@
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     } catch (err) {
       console.error(err);
-      toast("Heads up: this browser is blocking storage, so catches won't be saved 😿", 6000);
+      toast("This browser is blocking storage, so catches won't be saved.", 6000);
     }
     renderAll();
   }

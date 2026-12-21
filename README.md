@@ -1,4 +1,4 @@
-# 🐟 Fishy Diary
+# FishBytes
 
 A cute, pixel-themed fishing log that runs entirely in your browser — plain HTML, CSS, and JavaScript, no build step.
 
@@ -8,7 +8,8 @@ A cute, pixel-themed fishing log that runs entirely in your browser — plain HT
 - Auto-fills date, time, and GPS location from photo EXIF data (via [exifr](https://github.com/MikeKovarik/exifr))
 - HEIC/HEIF photo support (converted with [heic2any](https://github.com/alexcorvi/heic2any) when the browser can't display them)
 - Photo editor: crop, rotate, flip, and aspect-ratio presets (via [Cropper.js](https://github.com/fengyuanchen/cropperjs))
-- Scrapbook-style gallery with species filter and sorting by date or size
+- Scrapbook-style gallery with a species filter and sorting by date or size. Sorted by date, it reads as a lake: newer catches near the surface, older ones deeper, grouped by season, with a depth gauge on wide screens
+- Each catch opens under the sky of its catch time (dawn, daylight, dusk or night), with clouds or rain from the logged weather
 - Stats: total catches, biggest fish, most-caught species, favorite bait, and personal-best badges per species
 - Switch between in/lb and cm/kg
 - Backup and restore your diary as a JSON file
