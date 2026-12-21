@@ -176,7 +176,6 @@ svg { shape-rendering: crispEdges; }
   text-shadow: 3px 3px 0 var(--pink-deep);
 }
 .hero-text p { font-family: var(--term); font-size: 1.3rem; color: var(--aqua); margin-top: 6px; }
-.hero-text p::after { content: "_"; animation: twinkle 1s steps(1) infinite; }
 .unit-toggle {
   --bd: var(--aqua);
   --d: 3px;
@@ -698,11 +697,6 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .feature .name { font-size: 1.35rem; font-weight: 700; }
 .feature .size { font-size: 1.02rem; }
 .feature .when { font-family: var(--term); font-size: 1.2rem; color: var(--muted); }
-.ribbon {
-  display: inline-block; margin-bottom: 6px;
-  background: var(--gold); color: var(--ink-dark);
-  padding: 1px 8px; font-size: .82rem; font-weight: 700;
-}
 
 .pb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px 18px; padding: 0 4px; }
 .pb-item {
@@ -728,10 +722,6 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 .rosette img, .rosette svg { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rosette svg { padding: 6px; }
-.rosette::after {
-  content: "🏆"; position: absolute; right: -14px; bottom: -12px; font-size: 1rem;
-  background: var(--gold); width: 26px; height: 26px; display: grid; place-items: center;
-}
 .pb-text { min-width: 0; display: grid; gap: 2px; }
 .pb-text strong { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-text .size { color: var(--ink); }
@@ -901,7 +891,8 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .lakebed {
   position: relative;
   margin: 56px calc(50% - 50vw) calc(-116px - env(safe-area-inset-bottom));
-  padding: 120px 16px calc(190px + env(safe-area-inset-bottom));
+  /* room to scroll the whole bed clear of the tab bar and any browser toolbar */
+  padding: 120px 16px calc(260px + env(safe-area-inset-bottom));
   text-align: center;
   color: #d9c48f;
   font-family: var(--term);
