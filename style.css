@@ -1,6 +1,7 @@
 /* ---------- Tokens ---------- */
 :root {
-  --bg-top: #16295c;
+  --bg-top: #1c4590;
+  --abyss: #040a20;
   --bg-mid: #112150;
   --bg-bottom: #0b1533;
   --panel: #1c2f63;
@@ -38,23 +39,21 @@ body {
   font-feature-settings: "liga" 0, "clig" 0, "calt" 0;
   font-size: 17px;
   color: var(--ink);
-  background: var(--bg-top);
   min-height: 100vh;
   min-height: 100dvh;
+  background: var(--abyss);
   padding-bottom: calc(116px + env(safe-area-inset-bottom));
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }
+/* The page is a lake: sunlit at the surface (today), darker the deeper you scroll (older catches). */
+body { position: relative; }
 body::before {
-  will-change: transform; /* own layer, so scrolling never repaints the gradients */
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(rgba(111, 216, 255, .045) 2px, transparent 2px) 0 0 / 24px 24px,
-    linear-gradient(90deg, rgba(111, 216, 255, .045) 2px, transparent 2px) 0 0 / 24px 24px,
-    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 45%, var(--bg-bottom) 100%);
+  background: linear-gradient(180deg, var(--bg-top) 0, #173a7c 700px, #10295e 35%, #0a1a43 65%, var(--abyss) 100%);
 }
 body:has(dialog[open]) { overflow: hidden; }
 h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
@@ -769,10 +768,129 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 }
 .toast.show { opacity: 1; translate: -50% 0; }
 
+/* ---------- The lake ---------- */
+.lake { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+/* sunlight shafts just under the surface, fading out with depth */
+.rays {
+  position: absolute;
+  top: 150px; left: -10%; right: -10%;
+  height: 900px;
+  background: repeating-linear-gradient(100deg,
+    transparent 0 70px, rgba(170, 225, 255, .07) 70px 100px, transparent 100px 190px, rgba(170, 225, 255, .045) 190px 205px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  animation: sway 14s ease-in-out infinite alternate;
+}
+@keyframes sway { from { translate: -30px 0; } to { translate: 30px 0; } }
+/* fish silhouettes cruising at different depths */
+.swimmer {
+  position: absolute;
+  top: var(--y);
+  left: 0;
+  width: var(--w);
+  opacity: var(--o);
+  filter: brightness(0);
+  animation: swim var(--t) linear var(--delay) infinite;
+}
+.swimmer svg { display: block; width: 100%; height: auto; }
+.swimmer.rtl { animation-name: swim-rtl; }
+.swimmer.rtl svg { scale: -1 1; }
+@keyframes swim { from { translate: -20vw 0; } to { translate: 110vw 0; } }
+@keyframes swim-rtl { from { translate: 110vw 0; } to { translate: -20vw 0; } }
+
+/* season markers: the strata you pass on the way down */
+.season {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 -8px;
+  font-family: var(--term);
+  font-size: 1.45rem;
+  line-height: 1;
+  color: var(--aqua);
+  scroll-margin-top: 24px;
+}
+.season:first-child { margin-top: 0; }
+.season::after { content: ""; flex: 1; height: 3px; order: 1; background: repeating-linear-gradient(90deg, rgba(111, 216, 255, .35) 0 9px, transparent 9px 15px); }
+.season small { order: 2; font-size: 1.1rem; color: var(--muted); }
+
+/* depth gauge: where you are in your fishing history */
+.gauge {
+  position: fixed;
+  z-index: 15;
+  top: 90px;
+  bottom: 120px;
+  right: 2px;
+  width: 4px;
+  background: rgba(111, 216, 255, .14);
+  pointer-events: none;
+}
+.gauge-tick { position: absolute; left: 0; width: 100%; height: 3px; background: rgba(111, 216, 255, .5); }
+.gauge-tick span { display: none; }
+.gauge-bob {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 14px;
+  height: 20px;
+  translate: -50% -50%;
+  background: linear-gradient(var(--pink) 0 45%, var(--paper) 45% 55%, var(--paper) 55%);
+  box-shadow: 0 0 0 2px var(--ink-dark);
+}
+@media (min-width: 1340px) {
+  /* in the margin beside the gallery, labels facing the photos */
+  .gauge { left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
+  .gauge-tick { width: 14px; left: -5px; cursor: pointer; }
+  .gauge-tick span {
+    display: block;
+    position: absolute;
+    left: 22px;
+    top: 50%;
+    translate: 0 -50%;
+    white-space: nowrap;
+    font-family: var(--term);
+    font-size: 1.1rem;
+    color: var(--muted);
+  }
+  .gauge-tick:hover span { color: var(--aqua); }
+  .gauge-tick.is-now { background: var(--gold); }
+  .gauge-tick.is-now span { color: var(--gold); }
+}
+
+
+/* lakebed: the end of the diary */
+.lakebed {
+  position: relative;
+  margin: 56px calc(50% - 50vw) calc(-116px - env(safe-area-inset-bottom));
+  padding: 120px 16px calc(150px + env(safe-area-inset-bottom));
+  text-align: center;
+  color: #d9c48f;
+  font-family: var(--term);
+  font-size: 1.3rem;
+}
+.lakebed::before {
+  content: "";
+  position: absolute;
+  inset: 96px 0 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 30% 30%, #4b4466 0 5px, transparent 6px) 0 12px / 86px 58px,
+    radial-gradient(circle at 70% 60%, #3a3552 0 4px, transparent 5px) 30px 30px / 64px 44px,
+    linear-gradient(#2a2440 0 6px, #211c36 6px);
+  clip-path: polygon(0 18px, 6% 18px, 6% 9px, 15% 9px, 15% 0, 27% 0, 27% 12px, 40% 12px, 40% 6px, 55% 6px, 55% 15px, 68% 15px, 68% 3px, 82% 3px, 82% 12px, 93% 12px, 93% 6px, 100% 6px, 100% 100%, 0 100%);
+}
+.lakebed p { position: relative; max-width: 30ch; margin: 0 auto; }
+.lakebed b { font-weight: 400; color: var(--gold); }
+.weeds { position: absolute; left: 0; right: 0; top: 0; height: 120px; overflow: hidden; }
+.weed { position: absolute; bottom: 0; width: 18px; transform-origin: 50% 100%; animation: wave-weed 3.2s steps(4) ease-in-out infinite alternate; }
+.weed:nth-child(2n) { animation-duration: 4s; animation-delay: -1.3s; }
+@keyframes wave-weed { from { rotate: -4deg; } to { rotate: 4deg; } }
+
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .bubbles, .mouth-bubble { display: none; }
+  .bubbles, .mouth-bubble, .swimmer { display: none; }
 }
 
 input, select, textarea, button { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }

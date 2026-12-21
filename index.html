@@ -141,6 +141,20 @@
 
   <div class="bubbles" aria-hidden="true"></div>
 
+  <div class="lake" aria-hidden="true">
+    <div class="rays"></div>
+    <div class="swimmer" style="--y:14%;--w:70px;--o:.22;--t:46s;--delay:-12s"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></div>
+    <div class="swimmer rtl" style="--y:31%;--w:110px;--o:.18;--t:64s;--delay:-40s"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></div>
+    <div class="swimmer" style="--y:49%;--w:54px;--o:.2;--t:38s;--delay:-5s"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></div>
+    <div class="swimmer rtl" style="--y:66%;--w:150px;--o:.16;--t:80s;--delay:-22s"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></div>
+    <div class="swimmer" style="--y:84%;--w:80px;--o:.2;--t:58s;--delay:-31s"><svg viewBox="0 0 26 16"><use href="#fish-art"/></svg></div>
+  </div>
+
+  <div class="gauge" id="gauge" aria-hidden="true" hidden>
+    <div id="gaugeTicks"></div>
+    <div class="gauge-bob" id="gaugeBob"></div>
+  </div>
+
   <div class="demo-banner" id="demoBanner" hidden>
     <span>🎣 Sample diary: nothing here is saved.</span>
     <a href="./">Start your own diary →</a>
@@ -193,6 +207,10 @@
         <h3 id="emptyTitle">No catches yet!</h3>
         <p id="emptyText">Tap the big <b>+</b> button to log your first fish.</p>
         <button class="btn btn-primary" type="button" data-action="new">🎣 Log a catch</button>
+      </div>
+      <div id="lakebed" class="lakebed" hidden>
+        <div class="weeds" aria-hidden="true"><svg class="weed" style="left:4%;height:96px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#2f7a5a" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:7%;height:66px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#3f9a6c" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:21%;height:84px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#2f7a5a" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:48%;height:60px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#3f9a6c" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:63%;height:105px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#2f7a5a" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:66%;height:72px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#4fb07c" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:86%;height:90px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#3f9a6c" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg><svg class="weed" style="left:93%;height:63px" viewBox="0 0 6 32" preserveAspectRatio="none"><path fill="#2f7a5a" d="M2 32V26H1V20H2V14H3V6H2V2H3V0H4V8H5V18H4V32Z"/></svg></div>
+        <p id="lakebedText"></p>
       </div>
     </section>
 

@@ -193,6 +193,56 @@
     return bests;
   }
 
+  // ---------- Lake depth ----------
+  const SEASONS = ['Winter', 'Winter', 'Spring', 'Spring', 'Spring', 'Summer', 'Summer', 'Summer', 'Fall', 'Fall', 'Fall', 'Winter'];
+  function seasonOf(c) {
+    const d = new Date(timeOf(c));
+    const m = d.getMonth();
+    const y = d.getFullYear();
+    const name = SEASONS[m];
+    if (name !== 'Winter') return { key: y + '-' + name, label: name + ' ' + y };
+    const start = m === 11 ? y : y - 1;
+    return { key: start + '-Winter', label: 'Winter ' + start + '–' + String(start + 1).slice(2) };
+  }
+
+  const gauge = $('#gauge');
+  let gaugeMarks = [];
+  function buildGauge() {
+    const marks = $$('#gallery .season');
+    const onGallery = $('#view-gallery').classList.contains('is-active');
+    gauge.hidden = !onGallery || marks.length < 2;
+    if (gauge.hidden) { gaugeMarks = []; return; }
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    gaugeMarks = marks.map(el => ({
+      el,
+      label: el.dataset.season,
+      at: Math.min(1, Math.max(0, (el.getBoundingClientRect().top + scrollY - innerHeight * 0.4) / max)),
+    }));
+    $('#gaugeTicks').innerHTML = gaugeMarks.map((m, i) =>
+      `<div class="gauge-tick" data-i="${i}" style="top:${(m.at * 100).toFixed(2)}%"><span>${esc(m.label)}</span></div>`).join('');
+    moveGauge();
+  }
+  function moveGauge() {
+    if (gauge.hidden) return;
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    const f = Math.min(1, Math.max(0, scrollY / max));
+    $('#gaugeBob').style.top = (f * 100).toFixed(2) + '%';
+    let now = 0;
+    gaugeMarks.forEach((m, i) => { if (m.el.getBoundingClientRect().top < innerHeight * 0.5) now = i; });
+    $$('#gaugeTicks .gauge-tick').forEach((t, i) => t.classList.toggle('is-now', i === now));
+  }
+  let gaugeQueued = false;
+  addEventListener('scroll', () => {
+    if (gaugeQueued) return;
+    gaugeQueued = true;
+    requestAnimationFrame(() => { gaugeQueued = false; moveGauge(); });
+  }, { passive: true });
+  addEventListener('resize', () => requestAnimationFrame(buildGauge));
+  gauge.addEventListener('click', e => {
+    const t = e.target.closest('.gauge-tick');
+    if (t) gaugeMarks[+t.dataset.i]?.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   // ---------- Gallery ----------
   const SORTERS = {
     newest: (a, b) => timeOf(b) - timeOf(a),
@@ -235,8 +285,33 @@
       .filter(c => filterSpecies === 'all' || keyOf(c.species) === filterSpecies)
       .sort(SORTERS[sortBy] || SORTERS.newest);
 
-    gallery.innerHTML = list.map((c, i) => cardHTML(c, i, pbIds.has(c.id))).join('');
+    // Sorted by date, the gallery reads as a dive: each season is a layer of the lake.
+    const byDate = sortBy === 'newest' || sortBy === 'oldest';
+    const perSeason = new Map();
+    if (byDate) for (const c of list) { const k = seasonOf(c).key; perSeason.set(k, (perSeason.get(k) || 0) + 1); }
+    let lastSeason = null;
+    gallery.innerHTML = list.map((c, i) => {
+      let marker = '';
+      if (byDate) {
+        const s = seasonOf(c);
+        if (s.key !== lastSeason) {
+          lastSeason = s.key;
+          const n = perSeason.get(s.key);
+          marker = `<h3 class="season" data-season="${esc(s.label)}">${esc(s.label)}<small>${n} ${n === 1 ? 'catch' : 'catches'}</small></h3>`;
+        }
+      }
+      return marker + cardHTML(c, i, pbIds.has(c.id));
+    }).join('');
     $('#catchCount').textContent = list.length;
+
+    const bed = $('#lakebed');
+    bed.hidden = !(byDate && list.length);
+    if (!bed.hidden) {
+      const last = list[list.length - 1];
+      const which = sortBy === 'newest' ? 'Your first catch' : 'Your latest catch';
+      $('#lakebedText').innerHTML = `You've reached the lakebed. ${which}: <b>${esc(last.species)}</b>, ${esc(fmtDate(last))}.`;
+    }
+    requestAnimationFrame(buildGauge);
 
     emptyState.hidden = list.length > 0;
     if (!catches.length) {
@@ -348,6 +423,7 @@
     $$('.view').forEach(v => v.classList.toggle('is-active', v.id === 'view-' + name));
     $$('.tab').forEach(t => t.classList.toggle('is-active', t.dataset.view === name));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(buildGauge);
   }
 
   function updateUnitUI() {
