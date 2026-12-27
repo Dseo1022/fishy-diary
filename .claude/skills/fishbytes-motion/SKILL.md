@@ -17,7 +17,8 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 
 ## Cards afloat
 - Cards should feel alive on phones and computers with nobody touching them. The owner chose the livelier of two strengths: 6 px bob, 3.6 degree nod, 5.2 degree turn, each card slightly behind the last.
-- One animation on one layer per card (`.raft`), run by the browser. Code takes a card over only while it is hovered, held or stirred by scrolling, then hands it back at the same point of the path.
+- One animation on one layer per card (`.raft`), run by the browser. Code takes a card over only while it is hovered or, on a computer, stirred by scrolling, then hands it back at the same point of the path.
+- On touch screens cards only float and personal bests glimmer. The owner had holding, tilting and scroll sway removed there.
 - Only cards on or near the screen float. Reduced motion stops them all.
 - Don't animate photos inside idle cards. A slow zoom on every photo made large screens drop up to half their frames.
 - Compare the pointer with a card's resting place, never with the tilted card, or it shivers at the edges.

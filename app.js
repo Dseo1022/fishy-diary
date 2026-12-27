@@ -1143,8 +1143,8 @@
 
   // ---------- Cards afloat ----------
   // Cards ride a slow current: they bob and turn a little, each one just behind the last. At rest the
-  // browser runs that by itself as one animation on one layer per card. Under a mouse or a finger, or
-  // while the page scrolls, code takes the card over with springs and hands it back once it settles.
+  // browser runs that by itself as one animation on one layer per card. Under a mouse, or while a
+  // computer scrolls, code takes the card over with springs and hands it back once it settles.
   const TAU = Math.PI * 2;
   const CURRENT = 19200; // ms for the whole path: three bobs and two turns
   const BREATH = 3.6; // seconds for one breath under the mouse
@@ -1288,20 +1288,18 @@
   }
   const pointAt = e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = true; sense(); };
   const pointAway = () => { if (pointer.on) { pointer.on = false; sense(); } };
-  // A mouse hovers. A finger counts while it rests on a card, until it scrolls or lifts.
-  gallery.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') pointAt(e); });
-  gallery.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || pointer.on) pointAt(e); }, { passive: true });
+  // Only a mouse does this. On a touch screen the cards just float.
+  const hovers = matchMedia('(hover: hover) and (pointer: fine)');
+  gallery.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointAt(e); }, { passive: true });
   gallery.addEventListener('pointerleave', pointAway);
-  gallery.addEventListener('pointercancel', pointAway);
-  addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') setTimeout(pointAway, 60); });
 
-  // Scrolling stirs the water: cards tip back, trail a little, then settle.
+  // Scrolling on a computer stirs the water: cards tip back, trail a little, then settle.
   let lastScroll = scrollY;
   addEventListener('scroll', () => {
     const dy = scrollY - lastScroll;
     lastScroll = scrollY;
     if (pointer.on) sense();
-    if (!stir || calm.matches || flight.state !== 'closed' || Math.abs(dy) > innerHeight) return;
+    if (!stir || !hovers.matches || calm.matches || flight.state !== 'closed' || Math.abs(dy) > innerHeight) return;
     for (const r of rafts) {
       if (!r.near) continue;
       r.speed.x = clamp(r.speed.x - dy * 2.2, -78, 78);
@@ -1310,15 +1308,16 @@
     }
   }, { passive: true });
 
-  // Now and then one personal best on screen catches the light by itself.
+  // Every few seconds a personal best on screen catches the light by itself, each in turn.
+  let turnToShine = 0;
   setInterval(() => {
     if (document.hidden || calm.matches || flight.state !== 'closed') return;
-    const shiny = rafts.filter(r => r.near && !r.awake && r.card.classList.contains('is-pb') && onScreen(r.card));
-    const foil = shiny.length && shiny[Math.floor(Math.random() * shiny.length)].card.querySelector('.foil');
-    if (!foil) return;
+    const shiny = rafts.filter(r => r.near && !r.hot && r.card.classList.contains('is-pb') && onScreen(r.card));
+    if (!shiny.length) return;
+    const foil = shiny[turnToShine++ % shiny.length].card.querySelector('.foil');
     foil.classList.add('is-on');
-    foil.animate({ transform: ['translateX(-110%)', 'translateX(110%)'] }, { duration: 2000, easing: 'ease-in-out' }).onfinish = () => foil.classList.remove('is-on');
-  }, 5000);
+    foil.animate({ transform: ['translateX(-110%)', 'translateX(110%)'] }, { duration: 1800, easing: 'ease-in-out' }).onfinish = () => foil.classList.remove('is-on');
+  }, 3500);
   calm.addEventListener('change', () => { rafts.forEach(rest); launchRafts(); });
 
   // ---------- The turn ----------

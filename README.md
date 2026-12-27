@@ -9,7 +9,7 @@ A cute, pixel-themed fishing log that runs entirely in your browser. It's plain 
 - HEIC/HEIF photo support (converted with [heic2any](https://github.com/alexcorvi/heic2any) when the browser can't display them)
 - Photo editor: crop, rotate, flip, and aspect-ratio presets (via [Cropper.js](https://github.com/fengyuanchen/cropperjs))
 - Gallery with a species filter and sorting by date or size. Sorted by date, it reads as a lake: newer catches near the surface, older ones deeper, grouped by season, with a depth gauge on wide screens
-- Catch cards float in a slow current and tilt under a mouse or finger. With reduced motion turned on, they stay still
+- Catch cards float in a slow current and tilt under a mouse. With reduced motion turned on, they stay still
 - Each card is colored by the sky at the time of the catch (dawn, daylight, dusk or night). Tap it and it turns over to show the details, with clouds or rain from the logged weather
 - Stats: total catches, biggest fish, most-caught species, favorite bait, and personal-best badges per species
 - Switch between in/lb and cm/kg

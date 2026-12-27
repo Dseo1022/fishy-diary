@@ -44,6 +44,7 @@ body {
   background: var(--abyss);
   padding-bottom: calc(116px + env(safe-area-inset-bottom));
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 /* The page is a lake: sunlit at the surface (today), darker the deeper you scroll (older catches). */
@@ -56,7 +57,9 @@ body::before {
   /* stops never come before 600px, so a short page fades smoothly instead of jumping to a darker band */
   background: linear-gradient(180deg, var(--bg-top) 0, #1b5797 600px, #143f7a max(25%, 1000px), #0d2a5c max(50%, 1500px), #071739 max(75%, 2000px), var(--abyss) max(92%, 2400px));
 }
-body:has(dialog[open]) { overflow: hidden; }
+/* The page only scrolls up and down: whatever pokes out at the sides is cut off here. */
+html { overflow-x: hidden; }
+html:has(dialog[open]) { overflow: hidden; }
 h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
 p { margin: 0; }
 a { color: var(--aqua); }
@@ -312,7 +315,7 @@ svg { shape-rendering: crispEdges; }
     linear-gradient(180deg, #2b4fa6, #1a3270);
   position: relative;
 }
-.card .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card .photo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .card .photo .ph-fish { position: absolute; inset: 0; margin: auto; width: 64%; height: auto; }
 .pb-sticker {
   --bd: var(--gold-deep);
@@ -1075,7 +1078,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .glare i { position: absolute; inset: -60%; opacity: 0; transition: opacity .35s; background: radial-gradient(closest-side, rgba(255, 255, 255, .17), transparent 62%); }
 .card.is-pb .glare i { background: linear-gradient(115deg, transparent 36%, rgba(255, 122, 200, .38) 43%, rgba(255, 226, 122, .42) 48%, rgba(122, 255, 210, .38) 53%, rgba(122, 180, 255, .38) 58%, transparent 65%); }
 .card.is-leaning .glare i { opacity: 1; }
-.foil { display: none; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, rgba(255, 122, 200, .3) 40%, rgba(255, 226, 122, .36) 48%, rgba(122, 255, 210, .3) 56%, transparent 72%); }
+.foil { display: none; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, rgba(255, 122, 200, .4) 40%, rgba(255, 226, 122, .5) 48%, rgba(122, 255, 210, .4) 56%, transparent 72%); }
 .foil.is-on { display: block; }
 
 /* ---------- Motion preferences ---------- */
