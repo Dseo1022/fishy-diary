@@ -1436,7 +1436,10 @@
       flight.springs = { ...raft.now };
     }
     fillFront(el);
-    if (raft) { raft.away = true; rest(raft); }
+    if (raft) {
+      raft.away = true;
+      if (!isFading(el)) rest(raft); // still fading: let it float until it's gone
+    }
   }
   // Put the card back in its place, afloat where it left off.
   function settleBack() {
@@ -1444,8 +1447,33 @@
     const r = flight.raft;
     if (!r) return;
     r.away = false;
+    if (r.anim) return; // it was still fading, so it never stopped floating
     r.start = now() - flight.at;
     if (flight.back && r.near) { Object.assign(r.now, flight.springs); r.el.style.transform = poseCSS(poseOf(r)); wake(r); } else drift(r);
+  }
+
+  // When the strip lands, the card you left fades back into the gallery and the new one fades out of it.
+  // Not during the slide: in Safari's engine that made every slide about 45% slower.
+  const FADE_MS = 380;
+  const fades = new Map();
+  const isFading = el => fades.get(el)?.playState === 'running';
+  function fadeCard(el, to) {
+    const from = fades.has(el) ? getComputedStyle(el).opacity : 1 - to;
+    const fade = el.animate({ opacity: [from, to] }, { duration: FADE_MS, easing: 'ease-in-out', fill: 'both' });
+    endFade(el);
+    fades.set(el, fade);
+    fade.onfinish = () => { if (to) endFade(el); else if (flight.el === el) vacate(); };
+  }
+  function endFade(el) {
+    fades.get(el)?.cancel();
+    fades.delete(el);
+  }
+  // The open card's place is empty now.
+  function vacate() {
+    const r = flight.raft;
+    if (r?.anim) { flight.at = now() - r.start; rest(r); }
+    flight.el.classList.add('is-out');
+    endFade(flight.el);
   }
 
   function openDetail(id, src) {
@@ -1510,6 +1538,7 @@
     if (flight.state !== 'open' || strip.drag) return;
     if (strip.slide) { strip.closing = true; return; } // let the strip land first
     payUp();
+    if (fades.has(flight.el)) vacate();
     if (strip.moved) {
       scrollTo({ top: scrollY, behavior: 'instant' });
       const r = flight.el.getBoundingClientRect();
@@ -1538,6 +1567,7 @@
     const home = strip.moved && flight.el ? flight.el.closest('[data-open]') : null;
     flight.state = 'closed';
     settleBack();
+    for (const el of [...fades.keys()]) endFade(el);
     clearStrip();
     strip.moved = false;
     detailDialog.close();
@@ -1760,7 +1790,7 @@
     if (s.dir) trade(s.dir);
     s.runs.forEach(a => a.cancel());
     if (strip.closing) { strip.closing = false; closeDetail(); return; }
-    strip.todo = s.dir ? [() => { fillSide(s.dir); appear(sides[s.dir]); }, () => soften(sides[-s.dir]), payUp, sharpen, liven] : [sharpen, liven];
+    strip.todo = s.dir ? [payUp, () => { fillSide(s.dir); appear(sides[s.dir]); }, () => soften(sides[-s.dir]), sharpen, liven] : [sharpen, liven];
     stepThrough(30);
   }
   const appear = page => { if (!page.hidden) page.animate([{ opacity: 0 }, {}], { duration: 200 }); };
@@ -1804,9 +1834,10 @@
     const src = strip.owed;
     if (!src) return;
     strip.owed = null;
+    const back = flight.el, next = partOf(src);
     settleBack();
-    leaveFrom(partOf(src));
-    if (!calm.matches) flight.el.classList.add('is-out');
+    if (!calm.matches) { fadeCard(back, 1); fadeCard(next, 0); }
+    leaveFrom(next);
   }
 
   // The gallery follows along behind, so closing always lands on the catch you ended on.

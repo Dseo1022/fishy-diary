@@ -174,3 +174,37 @@ test('on a computer the neighbors show only while moving', async ({ page, isMobi
   await page.mouse.click(box.x + box.width + 160, box.y + 60);
   await expect(page.locator('#detailDialog')).toBeHidden();
 });
+
+test('after a slide, the gallery cards behind fade instead of blinking', async ({ page }) => {
+  await open(page);
+  await resting(page);
+  const seen = () => page.evaluate(() => [...document.querySelectorAll('#gallery .card')].slice(0, 3).map(c => {
+    const s = getComputedStyle(c);
+    return s.visibility === 'hidden' ? 0 : +s.opacity;
+  }));
+  await expect.poll(seen).toEqual([0, 1, 1]);
+  const steps = await page.evaluate(() => new Promise(done => {
+    const two = [...document.querySelectorAll('#gallery .card')].slice(0, 2), log = [];
+    const look = () => {
+      log.push(two.map(c => { const s = getComputedStyle(c); return s.visibility === 'hidden' ? 0 : +s.opacity; }));
+      if (log.at(-1)[0] === 1 && log.at(-1)[1] === 0) done(log); else requestAnimationFrame(look);
+    };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+    look();
+  }));
+  for (const i of [0, 1]) expect(steps.filter(s => s[i] > 0.1 && s[i] < 0.9).length).toBeGreaterThan(3);
+  await resting(page);
+  // two quick moves leave only the last card's place empty, and nothing half faded
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowLeft');
+  await resting(page);
+  await expect.poll(seen).toEqual([1, 0, 1]);
+  // closing halfway through a fade still puts every card back
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => { const o = +getComputedStyle(document.querySelectorAll('#gallery .card')[1]).opacity; return document.querySelectorAll('#gallery .card')[1].getAnimations().length && o > 0.1 && o < 0.9; });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+  expect(await seen()).toEqual([1, 1, 1]);
+  expect(await page.evaluate(() => [...document.querySelectorAll('#gallery .card')].flatMap(c => c.getAnimations()).length)).toBe(0);
+});
