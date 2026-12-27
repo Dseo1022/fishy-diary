@@ -427,8 +427,15 @@
   </dialog>
 
   <!-- Catch details -->
-  <dialog id="detailDialog" class="sheet" aria-label="Catch details">
-    <div id="detailBody"></div>
+  <dialog id="detailDialog" class="catch-view" aria-label="Catch details">
+    <div class="scrim" id="scrim"></div>
+    <div class="flyer" id="flyer">
+      <div class="flyer-front" id="flyerFront" aria-hidden="true"></div>
+      <div class="flyer-back">
+        <button type="button" class="catch-close" data-close aria-label="Close"><svg class="px" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="catch-scroll" id="detailBody"></div>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

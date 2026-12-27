@@ -9,7 +9,7 @@ A cute, pixel-themed fishing log that runs entirely in your browser — plain HT
 - HEIC/HEIF photo support (converted with [heic2any](https://github.com/alexcorvi/heic2any) when the browser can't display them)
 - Photo editor: crop, rotate, flip, and aspect-ratio presets (via [Cropper.js](https://github.com/fengyuanchen/cropperjs))
 - Scrapbook-style gallery with a species filter and sorting by date or size. Sorted by date, it reads as a lake: newer catches near the surface, older ones deeper, grouped by season, with a depth gauge on wide screens
-- Each catch opens under the sky of its catch time (dawn, daylight, dusk or night), with clouds or rain from the logged weather
+- Tap a catch and its card turns over to show the details, colored by the sky at the time it was caught (dawn, daylight, dusk or night), with clouds or rain from the logged weather
 - Stats: total catches, biggest fish, most-caught species, favorite bait, and personal-best badges per species
 - Switch between in/lb and cm/kg
 - Backup and restore your diary as a JSON file

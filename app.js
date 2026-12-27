@@ -19,7 +19,6 @@
     'Striped Bass', 'Salmon'];
   const COMMON_BAIT = ['Nightcrawler', 'Minnow', 'Spinner', 'Crankbait', 'Soft plastic worm', 'Jig', 'Spoon',
     'Topwater popper', 'Fly', 'PowerBait', 'Corn', 'Cricket'];
-  const TAPES = ['#ffd0dc', '#c9ecfb', '#cff3df', '#fff0b0', '#e3d9fa'];
   const COORD_RE = /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/;
 
   // ---------- Demo mode ----------
@@ -316,15 +315,13 @@
   function cardHTML(c, i, isPB) {
     const h = hashOf(c.id);
     const tilt = ((h % 7) - 3) * 0.8;
-    const tapeTilt = ((h >> 3) % 9) - 4;
     const src = c.thumb || c.photo;
     return `
       <button class="card${isPB ? ' is-pb' : ''}" type="button" data-open="${esc(c.id)}"
-        style="--tilt:${tilt}deg; --tape:${TAPES[h % TAPES.length]}; --tape-tilt:${tapeTilt}deg; --i:${Math.min(i, 12)}"
->
-        <span class="tape" aria-hidden="true"></span>
+        data-sky="${phaseOf(c)}" style="--tilt:${tilt}deg; --i:${Math.min(i, 12)}">
         ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
         <span class="photo">${src ? `<img src="${esc(src)}" alt="" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : fishSvg('ph-fish')}</span>
+        <span class="glare" aria-hidden="true"><i></i></span>
         <span class="caption">
           <span class="species">${esc(c.species)}</span>
           <span class="sizes">${sizeHTML(c)}</span>
@@ -1009,15 +1006,14 @@
     }
     catches = catches.filter(x => x.id !== id);
     if (catchDialog.open) catchDialog.close();
-    if (detailDialog.open) detailDialog.close();
+    dropDetail();
     renderAll();
     toast('Catch deleted');
   }
 
   $('#deleteBtn').addEventListener('click', () => editingId && deleteCatch(editingId));
 
-  // ---------- Detail view ----------
-  // ---------- Sky at catch time ----------
+  // ---------- Catch details, on the back of the card ----------
   const SKY_TITLES = { dawn: 'Caught at dawn', day: 'Caught in daylight', dusk: 'Caught at dusk', night: 'Caught at night' };
   function skyPhase(h) {
     if (h >= 5 && h < 8) return 'dawn';
@@ -1026,58 +1022,52 @@
     return 'night';
   }
 
-  function openDetail(id) {
-    const c = catches.find(x => x.id === id);
-    if (!c) return;
+  const phaseOf = c => c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : '';
+
+  // "25 in" with the unit set smaller than the number
+  const bigUnit = t => esc(t).replace(/ (\w+)$/, '<small>$1</small>');
+
+  // Fills the back of the card. `ratio` is the photo's shape, so the card has its final size before it turns.
+  function fillDetail(c, ratio) {
     const best = personalBests().get(keyOf(c.species));
     const isPB = best && best.id === c.id;
     const w = WEATHER.find(x => x[0] === c.weather);
     const coords = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
     const where = c.location && !COORD_RE.test(c.location) ? c.location : coords ? 'Pinned spot' : c.location;
+    const map = coords ? ` <a href="${esc(mapUrl(coords))}" target="_blank" rel="noopener">Open map</a>` : '';
+    const rows = [['When', esc(fmtDate(c, true))], ['Where', esc(where) + map], ['Bait', esc(c.bait)], ['Weather', w ? w[2] : '']];
 
-    // The sheet's header is the sky at the hour this fish was caught.
-    const phase = c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : null;
-    const headClass = phase ? `sheet-head sky sky-${phase}` : 'sheet-head';
-    const headTitle = phase ? SKY_TITLES[phase] : 'Catch details';
-    const skyArt = phase ? `<span class="sky-art" aria-hidden="true"><span class="orb"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="rain"></span></span>` : '';
+    // Under the photo, the card takes on the sky at the hour this fish was caught.
+    const phase = phaseOf(c);
+    flyer.dataset.sky = phase;
     detailBody.innerHTML = `
-      <div class="${headClass}" data-weather="${esc(c.weather || '')}">
-        ${skyArt}
-        <h2>${headTitle}</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="px" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <div class="detail-photo" style="aspect-ratio:${ratio || (c.photo ? 4 / 3 : 16 / 9)}">
+        ${c.photo ? `<img src="${esc(c.thumb || c.photo)}" alt="Photo of ${esc(c.species)}" decoding="sync">` : fishSvg('')}
       </div>
-      <div class="detail-photo">
-        ${c.photo ? `<img src="${esc(c.photo)}" alt="Photo of ${esc(c.species)}">` : `<div class="ph">${fishSvg('')}</div>`}
+      <div class="wash${phase ? ` wash-${phase}` : ''}" data-weather="${esc(c.weather || '')}">
+        ${phase ? '<span class="wash-art" aria-hidden="true"><span class="orb"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="rain"></span></span>' : ''}
+        <h2>${esc(c.species)}</h2>
+        ${phase ? `<p>${SKY_TITLES[phase]}</p>` : ''}
       </div>
-      <div class="detail-title">
-        <h3>${esc(c.species)}</h3>
-        ${isPB ? `<span class="badge-pb">${ico('trophy')} Personal best</span>` : ''}
+      <div class="detail-size">
+        ${c.lengthCm != null ? `<span>${bigUnit(U.len(c.lengthCm))}</span>` : '<button type="button" class="link-btn" data-edit>Add length</button>'}
+        ${c.weightKg != null ? `<span>${bigUnit(U.wt(c.weightKg))}</span>` : '<button type="button" class="link-btn" data-edit>Add weight</button>'}
+        ${isPB ? `<span class="pb-tag">${ico('trophy')} Personal best</span>` : ''}
       </div>
-      <div class="facts">
-        <div class="fact"><div class="k">${ico('ruler', 'wide')} Length</div><div class="v">${c.lengthCm != null ? esc(U.len(c.lengthCm)) : '<button type="button" class="link-btn" data-edit>Add length</button>'}</div></div>
-        <div class="fact"><div class="k">${ico('weight')} Weight</div><div class="v">${c.weightKg != null ? esc(U.wt(c.weightKg)) : '<button type="button" class="link-btn" data-edit>Add weight</button>'}</div></div>
-        <div class="fact wide"><div class="k">${ico('calendar')} When</div><div class="v">${esc(fmtDate(c, true)) || '—'}</div></div>
-        <div class="fact wide"><div class="k">${ico('pin')} Where</div><div class="v">${esc(where) || '—'}
-          ${coords ? ` · <a href="${esc(mapUrl(coords))}" target="_blank" rel="noopener">Open map</a>` : ''}</div></div>
-        <div class="fact"><div class="k">${ico('hook')} Bait / lure</div><div class="v">${esc(c.bait) || '—'}</div></div>
-        <div class="fact"><div class="k">${ico(w ? w[1] : 'partly')} Weather</div><div class="v">${w ? w[2] : '—'}</div></div>
-      </div>
-      ${c.note ? `<div class="note-paper">${esc(c.note)}</div>` : ''}
-      <div class="sheet-foot">
-        <button type="button" class="btn btn-danger" data-delete>Delete</button>
-        <button type="button" class="btn btn-primary" data-edit>${ico('pencil')} Edit</button>
+      <dl class="detail-rows">${rows.filter(r => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      ${c.note ? `<p class="detail-note">${esc(c.note)}</p>` : ''}
+      <div class="detail-foot">
+        <button type="button" data-edit>Edit</button>
+        <button type="button" data-delete>Delete</button>
       </div>`;
     detailBody.dataset.id = c.id;
-    const img = detailBody.querySelector('.detail-photo img');
-    if (img && c.thumb && /^(data:image\/[\w+.-]+;base64,[\w+/=]+|demo\/[\w-]+\.(jpg|png|webp))$/.test(c.thumb)) img.style.backgroundImage = `url("${c.thumb}")`;
-    detailDialog.showModal();
-    detailDialog.scrollTop = 0;
+    detailBody.scrollTop = 0;
   }
 
   detailBody.addEventListener('click', e => {
     const id = detailBody.dataset.id;
     if (e.target.closest('[data-edit]')) {
-      detailDialog.close();
+      dropDetail();
       openForm(catches.find(x => x.id === id));
     } else if (e.target.closest('[data-delete]')) {
       deleteCatch(id);
@@ -1147,123 +1137,179 @@
     }
   });
 
-  // ---------- Card tilt and the catch flip ----------
-  // Cards lean toward a mouse pointer like collectible cards in a game; opening one flips it
-  // into the catch view and closing flips the photo back into its card.
-  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-  const canFlip = () => 'startViewTransition' in document && !calm.matches;
-  let tilted = null, tiltFrame = 0, flipping = false;
+  // ---------- Card lean ----------
+  // On a mouse, a card eases toward the pointer like a collectible card and catches the light.
+  const lean = { el: null, base: 0, x: 0, y: 0, tx: 0, ty: 0, lift: 0, frame: 0 };
+  const tiltOf = el => parseFloat(el.style.getPropertyValue('--tilt')) || 0;
 
-  function untilt() {
-    cancelAnimationFrame(tiltFrame);
-    if (tilted) tilted.classList.remove('is-tilting');
-    tilted = null;
+  function paintLean() {
+    const l = lean, hot = l.el.classList.contains('is-leaning');
+    l.x += (l.tx - l.x) * 0.13;
+    l.y += (l.ty - l.y) * 0.13;
+    l.lift += ((hot ? 1 : 0) - l.lift) * 0.13;
+    if (!hot && Math.abs(l.x) + Math.abs(l.y) + l.lift < 0.02) return dropLean();
+    l.el.style.rotate = `${l.base * (1 - l.lift)}deg`;
+    l.el.style.transform = `perspective(1500px) rotateX(${l.x}deg) rotateY(${l.y}deg) scale(${1 + 0.035 * l.lift})`;
+    l.el.querySelector('.glare i').style.transform = `translate(${l.y * 3.2}%, ${-l.x * 3.2}%)`;
+    l.frame = requestAnimationFrame(paintLean);
+  }
+  function dropLean() {
+    if (!lean.el) return;
+    cancelAnimationFrame(lean.frame);
+    lean.el.style.transform = lean.el.style.rotate = '';
+    lean.el.classList.remove('is-leaning');
+    Object.assign(lean, { el: null, x: 0, y: 0, tx: 0, ty: 0, lift: 0, frame: 0 });
+  }
+  function leaveLean() {
+    if (!lean.el) return;
+    lean.el.classList.remove('is-leaning');
+    lean.tx = lean.ty = 0;
+    if (!lean.frame) lean.frame = requestAnimationFrame(paintLean);
   }
   gallery.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || !finePointer.matches || calm.matches || flipping) return;
+    if (e.pointerType !== 'mouse' || calm.matches || flight.state !== 'closed') return;
     const card = e.target.closest('.card');
-    if (card !== tilted) untilt();
-    if (!card) return;
-    tilted = card;
-    cancelAnimationFrame(tiltFrame);
-    tiltFrame = requestAnimationFrame(() => {
-      const r = card.getBoundingClientRect();
-      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-      card.style.setProperty('--rx', ((0.5 - y) * 16).toFixed(2) + 'deg');
-      card.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(2) + 'deg');
-      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-      card.classList.add('is-tilting');
-    });
+    if (!card) return leaveLean();
+    if (card.matches('.is-landing, .is-rising')) return;
+    if (card !== lean.el) { dropLean(); lean.el = card; lean.base = tiltOf(card); }
+    const r = card.getBoundingClientRect();
+    lean.tx = (0.5 - (e.clientY - r.top) / r.height) * 13;
+    lean.ty = ((e.clientX - r.left) / r.width - 0.5) * 15;
+    card.classList.add('is-leaning');
+    if (!lean.frame) lean.frame = requestAnimationFrame(paintLean);
   });
-  gallery.addEventListener('pointerleave', untilt);
+  gallery.addEventListener('pointerleave', leaveLean);
 
-  // The element that flies: a whole gallery card, or the photo of a Stats row.
-  const flyerOf = el => el && (el.classList.contains('card') ? el : el.querySelector('.thumb, .rosette'));
-  const detailPhoto = () => detailBody.querySelector('.detail-photo img, .detail-photo .ph');
-  function onScreenSource(id) {
-    return [...document.querySelectorAll(`.view.is-active [data-open="${CSS.escape(id)}"]`)].find(el => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.top < innerHeight && r.width > 0;
-    });
+  // ---------- The turn ----------
+  // A catch is one card: the photo card is its front and the details are its back. Opening turns
+  // it over once on its way to the middle, closing turns it back. It is a single transform on a
+  // single curve, so the browser can run it without touching the page.
+  const TURN_MS = 850;
+  const TURN_EASE = 'cubic-bezier(.4, .05, .38, 1)';
+  const OPEN_POSE = 'translate(0px, 0px) perspective(1500px) rotate(0deg) rotateX(0deg) rotateY(180deg) scale(1, 1)';
+  const flyer = $('#flyer'), flyerFront = $('#flyerFront'), scrim = $('#scrim');
+  const flight = { state: 'closed', el: null, turn: null, fade: null };
+
+  // What flies: a whole gallery card, or the photo of a Stats row.
+  const partOf = el => el.classList.contains('card') ? el : el.querySelector('.thumb, .rosette');
+  function onScreen(el) {
+    if (!el || !el.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
   }
 
-  // Wait briefly for the full-size photo, so the flip lands on a picture instead of an empty frame.
-  const preload = src => { const i = new Image(); i.src = src; return i.decode().catch(() => {}); };
+  // The pose that lays the open card exactly over its place in the page.
+  function poseAt(el, { x = 0, y = 0, tilt = 0, grow = 1 } = {}) {
+    const a = el.getBoundingClientRect(), b = flyer.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const dx = a.left + a.width / 2 - b.left - b.width / 2;
+    const dy = a.top + a.height / 2 - b.top - b.height / 2;
+    flyerFront.style.width = w + 'px';
+    flyerFront.style.height = h + 'px';
+    flyerFront.style.transform = `scale(${b.width / w}, ${b.height / h})`;
+    return `translate(${dx}px, ${dy}px) perspective(1500px) rotate(${tilt}deg) rotateX(${x}deg) rotateY(${y}deg) scale(${w / b.width * grow}, ${h / b.height * grow})`;
+  }
 
-  async function openWithFlip(id, src) {
-    const flyer = flyerOf(src);
-    if (!canFlip() || !flyer || flipping) return openDetail(id);
-    untilt();
-    flipping = true;
+  function fillFront(el) {
+    const img = el.querySelector('img');
+    if (el.classList.contains('card')) {
+      const copy = document.createElement('div');
+      copy.className = el.className;
+      copy.innerHTML = el.innerHTML;
+      flyerFront.replaceChildren(copy);
+    } else {
+      const pic = document.createElement('div');
+      pic.className = 'flyer-pic';
+      pic.append((img || el.querySelector('svg')).cloneNode(true));
+      flyerFront.replaceChildren(pic);
+    }
+    flyerFront.querySelectorAll('img').forEach(i => { i.loading = 'eager'; i.decoding = 'sync'; });
+  }
+
+  function turnCard(from, to, ms, shade) {
+    flyer.classList.remove('is-flat');
+    flight.turn = flyer.animate({ transform: [from, to] }, { duration: ms, easing: TURN_EASE, fill: 'both' });
+    flight.fade = scrim.animate({ opacity: shade }, { duration: ms * 0.8, easing: 'ease-out', fill: 'both' });
+    flight.turn.onfinish = () => flight.state === 'opening' ? settle() : dropDetail();
+  }
+
+  function openDetail(id, src) {
     const c = catches.find(x => x.id === id);
-    if (c && c.photo) await Promise.race([preload(c.photo), wait(350)]);
+    if (!c || flight.state !== 'closed') return;
+    const el = partOf(src), img = el.querySelector('img');
+    const held = lean.el === el ? { x: lean.x, y: lean.y, tilt: lean.base * (1 - lean.lift), grow: 1 + 0.035 * lean.lift } : { tilt: el === src ? tiltOf(el) : 0 };
+    dropLean();
+    flight.el = el;
+    flight.state = 'opening';
+    fillDetail(c, img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0);
+    fillFront(el);
+    // Keep the scrollbar's space while the page is locked, so nothing shifts sideways.
     const html = document.documentElement;
-    html.classList.add('vt-open');
-    flyer.style.viewTransitionName = 'catch-photo';
-    const t = document.startViewTransition(() => {
-      flyer.style.viewTransitionName = '';
-      flyer.classList.add('is-lifted');
-      openDetail(id);
-      const photo = detailPhoto();
-      if (photo) photo.style.viewTransitionName = 'catch-photo';
-      detailDialog.style.viewTransitionName = 'catch-sheet';
-    });
-    t.finished.finally(() => {
-      flipping = false;
-      html.classList.remove('vt-open');
-      flyer.classList.remove('is-lifted');
-      flyer.style.viewTransitionName = '';
-      detailDialog.style.viewTransitionName = '';
-      const photo = detailPhoto();
-      if (photo) photo.style.viewTransitionName = '';
-    });
+    if (innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable';
+    flyer.classList.add('is-flat');
+    detailDialog.showModal();
+    if (calm.matches) { scrim.style.opacity = 0.72; settle(); return; }
+    const from = poseAt(el, held);
+    el.classList.add('is-out');
+    turnCard(from, OPEN_POSE, TURN_MS, [0, 0.72]);
+  }
+
+  // The card has landed: lie flat, then bring in the sharp photo so decoding it can't disturb the turn.
+  function settle() {
+    flight.state = 'open';
+    scrim.style.opacity = 0.72;
+    flyer.classList.add('is-flat');
+    if (flight.turn) { flight.turn.cancel(); flight.fade.cancel(); }
+    const c = catches.find(x => x.id === detailBody.dataset.id);
+    const small = detailBody.querySelector('.detail-photo img');
+    if (!c || !small || !c.thumb || !c.photo) return;
+    const full = new Image();
+    full.alt = small.alt;
+    full.src = c.photo;
+    full.decode().then(() => small.replaceWith(full), () => {});
   }
 
   function closeDetail() {
-    if (!detailDialog.open) return;
-    const photo = detailPhoto();
-    const flyer = flyerOf(onScreenSource(detailBody.dataset.id));
-    if (!canFlip() || !flyer || !photo || flipping) return detailDialog.close();
-    flipping = true;
-    const html = document.documentElement;
-    html.classList.add('vt-close');
-    photo.style.viewTransitionName = 'catch-photo';
-    detailDialog.style.viewTransitionName = 'catch-sheet';
-    const t = document.startViewTransition(() => {
-      photo.style.viewTransitionName = '';
-      detailDialog.style.viewTransitionName = '';
-      detailDialog.close();
-      flyer.style.viewTransitionName = 'catch-photo';
-    });
-    t.finished.finally(() => {
-      flipping = false;
-      html.classList.remove('vt-close');
-      flyer.style.viewTransitionName = '';
-      ripple(flyer);
-    });
+    if (flight.state === 'opening') { // changed their mind mid-turn: go back the same way
+      flight.state = 'closing';
+      flight.turn.reverse();
+      flight.fade.reverse();
+      return;
+    }
+    if (flight.state !== 'open') return;
+    if (calm.matches) return dropDetail();
+    flight.state = 'closing';
+    if (onScreen(flight.el)) {
+      const tilt = flight.el.classList.contains('card') ? tiltOf(flight.el) : 0;
+      turnCard(OPEN_POSE, poseAt(flight.el, { tilt }), TURN_MS * 0.85, [0.72, 0]);
+    } else { // its place in the page is out of sight, so just fade
+      flight.turn = detailDialog.animate({ opacity: [1, 0] }, { duration: 200, fill: 'both' });
+      flight.fade = scrim.animate({ opacity: [0.72, 0] }, { duration: 200, fill: 'both' });
+      flight.turn.onfinish = dropDetail;
+    }
   }
 
-  // A small ripple where the photo lands back in the lake.
-  function ripple(el) {
-    const r = el.getBoundingClientRect();
-    const fx = document.createElement('div');
-    fx.className = 'catch-fx splash is-ripple';
-    fx.setAttribute('aria-hidden', 'true');
-    fx.style.left = (r.left + scrollX + r.width / 2) + 'px';
-    fx.style.top = (r.top + scrollY + r.height * 0.55) + 'px';
-    fx.innerHTML = '<span class="fx-ring"></span><span class="fx-ring r2"></span>' + burst(8, 'fx-drop', 30, 70, -160, -20);
-    document.body.append(fx);
-    setTimeout(() => fx.remove(), 1200);
+  // Close at once and put everything back.
+  function dropDetail() {
+    if (flight.state === 'closed') return;
+    flight.state = 'closed';
+    if (flight.el) flight.el.classList.remove('is-out');
+    detailDialog.close();
+    if (flight.turn) { flight.turn.onfinish = null; flight.turn.cancel(); flight.fade.cancel(); }
+    flight.el = flight.turn = flight.fade = null;
+    scrim.style.opacity = '';
+    flyerFront.replaceChildren();
+    document.documentElement.style.scrollbarGutter = '';
   }
   detailDialog.addEventListener('cancel', e => { e.preventDefault(); closeDetail(); });
+  detailDialog.addEventListener('close', dropDetail); // the browser can force it shut
+  detailDialog.addEventListener('click', e => { if (!e.target.closest('.flyer')) closeDetail(); });
 
   // ---------- Global events ----------
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-open], [data-action="new"], [data-view], [data-close]');
     if (!el) return;
-    if (el.dataset.open) openWithFlip(el.dataset.open, el);
+    if (el.dataset.open) openDetail(el.dataset.open, el);
     else if (el.dataset.action === 'new') openForm();
     else if (el.dataset.view) switchView(el.dataset.view);
     else if (el.hasAttribute('data-close')) {
@@ -1272,8 +1318,8 @@
     }
   });
 
-  for (const d of [catchDialog, detailDialog, $('#editorDialog')]) {
-    d.addEventListener('click', e => { if (e.target === d) (d === detailDialog ? closeDetail() : d.close()); });
+  for (const d of [catchDialog, $('#editorDialog')]) {
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
   }
 
   filterSel.addEventListener('change', () => {
