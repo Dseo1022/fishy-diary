@@ -661,6 +661,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .page.side .flyer-back { transform: none; }
 .page.side { opacity: 0; transition: opacity .35s; }
 .has-strip .page.side { opacity: 1; }
+@media (min-width: 720px) { .page.side { transition: none; } } /* app.js fades them as they move */
 .page.side .catch-scroll { overflow: hidden; }
 /* only the open card's sky moves, once it has turned over */
 .page.side .wash *, .page.side .wash *::before, .page.side .wash *::after,

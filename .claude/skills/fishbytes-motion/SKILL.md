@@ -26,6 +26,7 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 
 ## Open cards and the strip
 - Open cards sit in a side-by-side strip in the order you came from, with a soft stop at each end. The owner chose this over a deck, a turn and cards drifting on a current.
+- On wide screens (720px and up) the open card is alone at rest. Neighbors show only while moving: the next one comes out of the dark, the old one sinks back into it. The owner chose this over neighbors that always stay. On phones the edge of the next card still peeks in.
 - Swipe on phones; arrow keys and arrow buttons on computers. Swiping between open cards is the only touch gesture on cards.
 - An open card floats gently (3 px, under 2 degrees), its sky moves to match the hour and weather, and a personal best glimmers. Text must stay easy to read.
 - Only the middle card's sky moves. Neighbors are still, upright and shaded.
