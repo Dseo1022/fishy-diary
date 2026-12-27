@@ -1401,7 +1401,7 @@
   }
 
   function turnCard(from, to, ms, shade) {
-    flyer.classList.remove('is-flat');
+    flyer.classList.remove('is-flat', 'is-alive');
     flight.turn = flyer.animate({ transform: [from, to] }, { duration: ms, easing: TURN_EASE, fill: 'both' });
     flight.fade = scrim.animate({ opacity: shade }, { duration: ms * 0.8, easing: 'ease-out', fill: 'both' });
     flight.turn.onfinish = () => flight.state === 'opening' ? settle() : dropDetail();
@@ -1419,7 +1419,6 @@
     }
     fillFront(el);
     if (raft) { raft.away = true; rest(raft); }
-    if (!calm.matches) el.classList.add('is-out');
   }
   // Put the card back in its place, afloat where it left off.
   function settleBack() {
@@ -1446,7 +1445,6 @@
     fillDetail(c, img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0);
     pointer.on = false;
     leaveFrom(el);
-    el.classList.remove('is-out'); // until the flying card covers it
     // Keep the scrollbar's space while the page is locked, so nothing shifts sideways.
     const html = document.documentElement;
     if (innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable';
@@ -1466,7 +1464,6 @@
     flyerFront.querySelectorAll('[style]').forEach(n => { n.style.transform = ''; }); // at rest for the way back
     if (flight.turn) { flight.turn.cancel(); flight.fade.cancel(); }
     openStrip();
-    sharpen();
   }
   function sharpen() {
     const c = catches.find(x => x.id === detailBody.dataset.id);
@@ -1545,7 +1542,7 @@
   // the water pushed them. When it lands, the cards trade places and the strip is centred again.
   const pageNow = $('#pageNow'), prevBtn = $('#prevCatch'), nextBtn = $('#nextCatch');
   const sides = { [-1]: $('#pagePrev'), 1: $('#pageNext') };
-  const strip = { order: [], index: -1, step: 0, at: 0, slide: null, drag: null, moved: false, closing: false, float: null, floatFrom: 0, shine: 0 };
+  const strip = { order: [], index: -1, step: 0, at: 0, slide: null, drag: null, moved: false, closing: false, float: null, floatFrom: 0, shine: 0, todo: [], timer: 0 };
   const SLIDE_MS = 560;
 
   // Where a card sits when it is `d` places from the middle. It leans a little on the way and is upright
@@ -1618,15 +1615,29 @@
     strip.order = $$(list);
     strip.index = strip.order.findIndex(el => el.dataset.open === detailBody.dataset.id);
     strip.moved = strip.closing = false;
-    strip.step = stepWidth();
-    fillSide(-1);
-    fillSide(1);
-    placeStrip(0);
-    markEnds();
-    detailDialog.classList.add('has-strip');
-    liven();
+    // Everything at once would make the landing stutter, so it follows in small steps.
+    strip.todo = [
+      sharpen,
+      () => { strip.step = stepWidth(); fillSide(-1); },
+      () => { fillSide(1); placeStrip(0); markEnds(); },
+      () => detailDialog.classList.add('has-strip'),
+      liven,
+    ];
+    if (calm.matches) return finishStrip();
+    const next = () => {
+      strip.todo.shift()?.();
+      if (strip.todo.length) strip.timer = setTimeout(next, 60);
+    };
+    strip.timer = setTimeout(next, 80);
+  }
+  // Someone is quicker than that: do the rest now.
+  function finishStrip() {
+    clearTimeout(strip.timer);
+    while (strip.todo.length) strip.todo.shift()();
   }
   function closeStrip() {
+    clearTimeout(strip.timer);
+    strip.todo = [];
     quiet();
     detailDialog.classList.remove('has-strip');
   }
@@ -1705,6 +1716,7 @@
     markEnds();
     settleBack();
     leaveFrom(partOf(src));
+    if (!calm.matches) flight.el.classList.add('is-out');
     $('#stripSay').textContent = `${detailBody.querySelector('h2').textContent}, ${strip.index + 1} of ${strip.order.length}`;
   }
 
@@ -1717,6 +1729,7 @@
 
   function go(dir) {
     if (flight.state !== 'open' || strip.drag || strip.closing) return;
+    finishStrip();
     interrupt();
     if (hasNeighbor(dir)) return slideTo(dir, SLIDE_MS, TURN_EASE);
     // First or last catch: give a little, then ease back.
@@ -1749,6 +1762,7 @@
       const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
       if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       if (flight.state !== 'open' || strip.closing) { swipe = null; return; }
+      finishStrip();
       interrupt();
       easeFloat(260);
       strip.drag = { x: e.clientX, from: strip.at, queued: false };
@@ -1798,6 +1812,7 @@
 
   function liven() {
     if (calm.matches || flight.state !== 'open') return;
+    flyer.classList.add('is-alive');
     strip.float?.cancel();
     strip.floatFrom = now();
     strip.float = flyer.animate(FLOAT, { duration: CURRENT, iterations: Infinity });
