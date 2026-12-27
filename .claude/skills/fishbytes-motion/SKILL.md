@@ -29,7 +29,7 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - On wide screens (720px and up) the open card is alone at rest. Neighbors show only while moving: the next one comes out of the dark, the old one sinks back into it. The owner chose this over neighbors that always stay. On phones the edge of the next card still peeks in.
 - Swipe on phones; arrow keys and arrow buttons on computers. Swiping between open cards is the only touch gesture on cards.
 - An open card floats gently (3 px, under 2 degrees), its sky moves to match the hour and weather, and a personal best glimmers. Text must stay easy to read.
-- When a slide lands, the gallery card you left fades back in and the new one fades out (380 ms). They used to blink in one frame and the owner found it too abrupt. Don't fade them during the slide: that made slides about 45% slower in Safari's engine.
+- Behind the strip, a gallery card shows only as far as its big card is from the middle, during slides and under a finger (`seenAt`). The owner found a blink too abrupt, and a fade that started after the landing out of step. Fade the `.raft`, which already has its own layer, and don't stop and restart its float between slides.
 - Only the middle card's sky moves. Neighbors are still, upright and shaded.
 - On large screens slides use only `translate` and `scale`. Any rotation, even `rotate(0deg)`, made them about a quarter slower. Phones lean 1.6 degrees.
 - A new swipe or key press picks the cards up from where they are, never from a jump.
