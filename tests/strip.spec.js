@@ -149,3 +149,28 @@ test('moving along leaves nothing behind for the next flip to carry', async ({ p
   const left = await page.locator('.page').evaluateAll(all => all.map(p => [p.classList.contains('side') && !p.hidden, p.style.transform, p.getAnimations().length, p.querySelector('.veil').style.opacity]));
   expect(left).toEqual([0, 1, 2].map(() => [false, '', 0, '']));
 });
+
+test('on a computer the neighbors show only while moving', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones keep the next card peeking in');
+  await open(page, 1);
+  await page.waitForTimeout(500);
+  const shown = () => page.locator('.page.side').evaluateAll(all => all.map(p => p.hidden ? 0 : +getComputedStyle(p).opacity));
+  expect(await shown()).toEqual([0, 0]);
+  await page.keyboard.press('ArrowRight');
+  const middle = await page.evaluate(() => {
+    const runs = [...document.querySelectorAll('.page')].flatMap(p => p.getAnimations());
+    runs.forEach(a => { a.pause(); a.currentTime = 260; });
+    const seen = +getComputedStyle(document.querySelector('#pageNext')).opacity;
+    runs.forEach(a => a.play());
+    return seen;
+  });
+  expect(middle).toBeGreaterThan(0.3);
+  await expect.poll(() => openId(page)).toBe(await cardId(page, 2));
+  await resting(page);
+  await page.waitForTimeout(400);
+  expect(await shown()).toEqual([0, 0]);
+  // nothing is there to click beside the card, so it closes
+  const box = await page.locator('#flyer').boundingBox();
+  await page.mouse.click(box.x + box.width + 160, box.y + 60);
+  await expect(page.locator('#detailDialog')).toBeHidden();
+});

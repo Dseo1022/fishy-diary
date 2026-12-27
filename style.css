@@ -661,6 +661,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .page.side .flyer-back { transform: none; }
 .page.side { opacity: 0; transition: opacity .35s; }
 .has-strip .page.side { opacity: 1; }
+@media (min-width: 720px) { .page.side { transition: none; } } /* app.js fades them as they move */
 .page.side .catch-scroll { overflow: hidden; }
 /* only the open card's sky moves, once it has turned over */
 .page.side .wash *, .page.side .wash *::before, .page.side .wash *::after,
@@ -1014,27 +1015,28 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 
 /* ---------- Sky at catch time ----------
    A wash of sky under the photo that melts into the card. */
-.wash { --sky: transparent; position: relative; overflow: hidden; padding: 18px 24px 4px; background: linear-gradient(180deg, var(--sky), transparent); }
+.wash { --sky: transparent; --orb-y: 16px; position: relative; overflow: hidden; padding: 18px 24px 4px; background: linear-gradient(180deg, var(--sky), transparent); }
 .wash[class*="wash-"] { min-height: 92px; padding-right: 92px; }
 .wash h2 { position: relative; font-size: 1.6rem; line-height: 1.1; overflow-wrap: anywhere; }
 .wash p { position: relative; margin-top: 5px; color: #e3eaff; }
 .wash-art { position: absolute; inset: 0; pointer-events: none; }
 .wash .orb {
-  position: absolute; right: 28px; top: 22px; width: 40px; height: 40px; background: var(--orb);
+  position: absolute; right: 28px; top: var(--orb-y); width: 40px; height: 40px; background: var(--orb);
   clip-path: polygon(25% 0, 75% 0, 75% 8%, 92% 8%, 92% 25%, 100% 25%, 100% 75%, 92% 75%, 92% 92%, 75% 92%, 75% 100%, 25% 100%, 25% 92%, 8% 92%, 8% 75%, 0 75%, 0 25%, 8% 25%, 8% 8%, 25% 8%);
 }
 .wash-dawn { --sky: #96598f; --orb: #ffd27a; }
 .wash-day { --sky: #2f78b8; --orb: #ffe066; }
 .wash-dusk { --sky: #7a3f86; --orb: #ff9a5a; }
 .wash-night { --sky: #070d2b; --orb: #f3efd2; }
-/* low sun at either end of the day; a crescent at night */
-:is(.wash-dawn, .wash-dusk) .orb { top: -18px; }
+/* The sun sits low at either end of the day, but always whole: the photo above would cut it off.
+   At night it's a crescent. */
+.wash-dawn, .wash-dusk { --orb-y: 36px; }
 .wash-night .orb { clip-path: polygon(50% 0, 75% 0, 50% 25%, 42% 50%, 50% 75%, 75% 92%, 50% 100%, 25% 92%, 8% 75%, 0 50%, 8% 25%, 25% 8%); }
 
 /* weather the angler logged */
 .wash .cloud, .wash .rain { display: none; position: absolute; }
 .wash .cloud { height: 12px; background: var(--cloud, #fff); opacity: .92; box-shadow: 8px -8px 0 0 var(--cloud, #fff), 22px -8px 0 0 var(--cloud, #fff), 16px -16px 0 -1px var(--cloud, #fff); }
-.wash .c1 { width: 28px; right: 62px; top: 40px; }
+.wash .c1 { width: 28px; right: 50px; top: 40px; }
 .wash .c2 { width: 22px; right: 42px; top: 62px; }
 .wash-night, .wash-dusk { --cloud: #9a86b8; }
 [data-weather=partly] .cloud, [data-weather=cloudy] .cloud, [data-weather=rainy] .cloud, [data-weather=stormy] .cloud, [data-weather=foggy] .cloud { display: block; }
@@ -1056,14 +1058,13 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .wash .c1 { animation: cloud-drift 13s ease-in-out infinite alternate; }
 .wash .c2 { animation: cloud-back 19s ease-in-out infinite alternate; }
 .wash[data-weather=windy] .c1 { display: block; animation-duration: 5s; }
-@keyframes cloud-drift { to { transform: translateX(-18px); } }
+@keyframes cloud-drift { to { transform: translateX(-12px); } }
 @keyframes cloud-back { to { transform: translateX(12px); } }
 .wash .glow {
-  position: absolute; right: -4px; top: -10px; width: 104px; height: 104px;
-  background: radial-gradient(closest-side, var(--orb) 25%, transparent); opacity: .14; transform: scale(.92);
+  position: absolute; right: 8px; top: calc(var(--orb-y) - 20px); width: 80px; height: 80px;
+  background: radial-gradient(closest-side, var(--orb) 40%, transparent); opacity: .14; transform: scale(.92);
   animation: glow 6s ease-in-out infinite alternate;
 }
-:is(.wash-dawn, .wash-dusk) .glow { top: -50px; }
 :is([data-weather=cloudy], [data-weather=rainy], [data-weather=stormy], [data-weather=foggy]) .glow { display: none; }
 @keyframes glow { from { opacity: .14; transform: scale(.92); } to { opacity: .38; transform: scale(1.08); } }
 .wash .stars { display: none; position: absolute; inset: 0; }

@@ -1578,11 +1578,12 @@
   const still = e => { if (e.cancelable && !e.ctrlKey && !(e.touches?.length > 1) && !(detailBody.contains(e.target) && cardScrolls())) e.preventDefault(); };
   detailDialog.addEventListener('wheel', still, { passive: false });
   detailDialog.addEventListener('touchmove', still, { passive: false });
-  detailDialog.addEventListener('close', dropDetail); // the browser can force it shut
+  // The browser can force it shut. It says so a moment late, so by then the next card may already be open.
+  detailDialog.addEventListener('close', () => { if (!detailDialog.open) dropDetail(); });
   detailDialog.addEventListener('click', e => {
     if (e.target.closest('.flyer, .strip-btn')) return;
     // A tap on the neighbor peeking in goes to it; anywhere else closes.
-    for (const dir of [-1, 1]) {
+    for (const dir of alone() ? [] : [-1, 1]) {
       const r = sides[dir].getBoundingClientRect();
       if (detailDialog.classList.contains('has-strip') && r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return go(dir);
     }
@@ -1600,7 +1601,17 @@
 
   // Where a card sits when it is `d` places from the middle. It leans a little on the way and is upright
   // at either end. Phones only: leaning three open cards made slides on large screens a third slower.
+  // On a wide screen the open card is alone at rest. A neighbor comes out of the dark as it moves in,
+  // and the card it replaces sinks back into it.
+  const alone = () => innerWidth >= 720;
   function placeAt(d) {
+    if (alone()) {
+      const far = Math.min(1, Math.abs(d)), gone = clamp((far - 0.4) / 0.6, 0, 1);
+      return {
+        card: { transform: `translate(${d * strip.step * 0.86}px, ${far * 16}px) scale(${1 - 0.07 * far})`, opacity: 1 - gone * gone * (3 - 2 * gone) },
+        veil: { opacity: 0.8 * far },
+      };
+    }
     const far = Math.min(1, Math.abs(d)), lean = innerWidth < 720 && far < 1 ? `rotate(${1.6 * Math.sin(Math.PI * clamp(d, -1, 1))}deg) ` : '';
     return {
       card: { transform: `translate(${d * strip.step}px, ${far * 9}px) ${lean}scale(${1 - 0.03 * far})` },
@@ -1624,6 +1635,7 @@
     eachPage((page, i) => {
       const p = placeAt(i + d);
       page.style.transform = p.card.transform;
+      page.style.opacity = p.card.opacity ?? '';
       veilOf(page).style.opacity = p.veil.opacity;
     });
     if (!d) pageNow.style.transform = '';
@@ -1712,7 +1724,7 @@
     // Nothing of the strip may stay behind: the next card opens as light as the first.
     eachPage((page, i) => {
       page.getAnimations().forEach(a => a.cancel());
-      page.style.transform = veilOf(page).style.opacity = '';
+      page.style.transform = page.style.opacity = veilOf(page).style.opacity = '';
       if (i) { page.hidden = true; page.querySelector('.catch-scroll').replaceChildren(); }
     });
     $('#stripSay').textContent = '';
