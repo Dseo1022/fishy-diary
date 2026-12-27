@@ -174,3 +174,44 @@ test('on a computer the neighbors show only while moving', async ({ page, isMobi
   await page.mouse.click(box.x + box.width + 160, box.y + 60);
   await expect(page.locator('#detailDialog')).toBeHidden();
 });
+
+test('the gallery behind fades in step with the slide', async ({ page }) => {
+  await open(page);
+  await resting(page);
+  const seen = () => page.evaluate(() => [...document.querySelectorAll('#gallery .card')].slice(0, 3).map(c => {
+    const s = getComputedStyle(c);
+    return s.visibility === 'hidden' ? 0 : +getComputedStyle(c.closest('.raft')).opacity;
+  }));
+  await expect.poll(seen).toEqual([0, 1, 1]);
+  // at any moment of the slide, both have come exactly as far as the big card has gone
+  const steps = await page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+    const two = [...document.querySelectorAll('#gallery .raft')].slice(0, 2), big = document.querySelector('#pageNow');
+    const runs = [big, ...two].flatMap(x => x.getAnimations()).filter(a => a.effect.getTiming().iterations === 1);
+    runs.forEach(a => a.pause());
+    const place = t => { runs.forEach(a => { a.currentTime = t; }); return new DOMMatrix(getComputedStyle(big).transform).e; };
+    const whole = place(559.9);
+    const out = [90, 200, 280, 360, 470].map(t => [place(t) / whole, ...two.map(c => +getComputedStyle(c).opacity)]);
+    runs.forEach(a => a.play());
+    return out;
+  });
+  for (const [gone, left, next] of steps) {
+    expect(Math.abs(left - gone)).toBeLessThan(0.03);
+    expect(Math.abs(next - (1 - gone))).toBeLessThan(0.03);
+  }
+  await resting(page);
+  await expect.poll(seen).toEqual([1, 0, 1]);
+  // two quick moves leave only the last card's place empty, and nothing half faded
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowLeft');
+  await resting(page);
+  await expect.poll(seen).toEqual([1, 0, 1]);
+  // closing in the middle of a slide still puts every card back
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+  expect(await seen()).toEqual([1, 1, 1]);
+  expect(await page.evaluate(() => [...document.querySelectorAll('#gallery .raft')].filter(c => c.style.opacity || c.getAnimations().length > 1).length)).toBe(0);
+});

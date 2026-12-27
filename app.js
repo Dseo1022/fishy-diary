@@ -1426,7 +1426,7 @@
   }
 
   // The open card's place in the page stays empty, and its spot in the current waits for it.
-  function leaveFrom(el) {
+  function leaveFrom(el, floating) {
     const raft = raftOf(el);
     flight.el = el;
     flight.raft = raft;
@@ -1436,16 +1436,31 @@
       flight.springs = { ...raft.now };
     }
     fillFront(el);
-    if (raft) { raft.away = true; rest(raft); }
+    if (raft && !floating) { raft.away = true; rest(raft); }
   }
   // Put the card back in its place, afloat where it left off.
   function settleBack() {
     if (flight.el) flight.el.classList.remove('is-out');
     const r = flight.raft;
-    if (!r) return;
+    if (!r || !r.away) return;
     r.away = false;
     r.start = now() - flight.at;
     if (flight.back && r.near) { Object.assign(r.now, flight.springs); r.el.style.transform = poseCSS(poseOf(r)); wake(r); } else drift(r);
+  }
+
+  // The open card's place is empty now. It floats on unseen: stopping it here and starting it again for the
+  // next slide costs Safari's engine a redraw each time.
+  function vacate() {
+    flight.el.classList.add('is-out');
+    shellOf(flight.el).style.opacity = '';
+  }
+  // Hold the empty place still, so the card can land on it.
+  function holdPlace() {
+    const r = flight.raft;
+    if (!r || r.away) return;
+    flight.at = now() - r.start;
+    r.away = true;
+    rest(r);
   }
 
   function openDetail(id, src) {
@@ -1516,6 +1531,7 @@
       if (r.top < 0 || r.bottom > innerHeight) flight.el.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
     if (calm.matches) return dropDetail();
+    holdPlace();
     const afloat = floatNow();
     holdSky();
     closeStrip();
@@ -1627,7 +1643,28 @@
       runs.push(page.animate(places.map(p => p.card), { ...timing, fill: 'both' }));
       runs.push(veilOf(page).animate(places.map(p => p.veil), { ...timing, fill: 'both' }));
     });
+    settleBack();
+    eachBehind((el, i) => {
+      const seen = stops.map(d => seenAt(i + d));
+      if (seen.some(o => o < 1)) runs.push(shellOf(el).animate({ opacity: seen }, { ...timing, fill: 'both' }));
+    });
     return runs;
+  }
+  // Behind the strip, a catch shows in the gallery only as far as its big card is from the middle. So the two
+  // always move together, under a finger too: one fades back into its place as the next one leaves its own.
+  const seenAt = d => calm.matches ? 1 : Math.min(1, Math.abs(d));
+  const eachBehind = fn => { for (const i of [-1, 0, 1]) { const src = strip.order[strip.index + i]; if (src) fn(partOf(src), i); } };
+  const shellOf = el => el.closest('.raft') || el; // it already has a layer of its own, so fading it is cheap
+  let faded = [];
+  function placeBehind(d) {
+    for (const el of faded) el.style.opacity = '';
+    faded = [];
+    if (!d) return; // at rest, only the open card's place is empty: payUp() sees to that
+    settleBack();
+    eachBehind((el, i) => {
+      const seen = seenAt(i + d);
+      if (seen < 1) { shellOf(el).style.opacity = seen; faded.push(shellOf(el)); }
+    });
   }
   const eachPage = fn => { fn(sides[-1], -1); fn(pageNow, 0); fn(sides[1], 1); };
   function placeStrip(d) {
@@ -1639,6 +1676,7 @@
       veilOf(page).style.opacity = p.veil.opacity;
     });
     if (!d) pageNow.style.transform = '';
+    placeBehind(d);
   }
 
   // Only the middle card's sky moves. When it steps aside its clouds stay where they are, and carry on
@@ -1721,6 +1759,8 @@
     strip.slide = strip.drag = null;
     closeStrip();
     strip.at = 0;
+    for (const el of faded) el.style.opacity = '';
+    faded = [];
     // Nothing of the strip may stay behind: the next card opens as light as the first.
     eachPage((page, i) => {
       page.getAnimations().forEach(a => a.cancel());
@@ -1758,9 +1798,10 @@
     s.runs[0].onfinish = null;
     placeStrip(0);
     if (s.dir) trade(s.dir);
+    payUp();
     s.runs.forEach(a => a.cancel());
     if (strip.closing) { strip.closing = false; closeDetail(); return; }
-    strip.todo = s.dir ? [() => { fillSide(s.dir); appear(sides[s.dir]); }, () => soften(sides[-s.dir]), payUp, sharpen, liven] : [sharpen, liven];
+    strip.todo = s.dir ? [() => { fillSide(s.dir); appear(sides[s.dir]); }, () => soften(sides[-s.dir]), sharpen, liven] : [sharpen, liven];
     stepThrough(30);
   }
   const appear = page => { if (!page.hidden) page.animate([{ opacity: 0 }, {}], { duration: 200 }); };
@@ -1802,11 +1843,12 @@
   // The gallery's side of a trade: the card you left goes back to its place, the new one leaves its own.
   function payUp() {
     const src = strip.owed;
-    if (!src) return;
     strip.owed = null;
-    settleBack();
-    leaveFrom(partOf(src));
-    if (!calm.matches) flight.el.classList.add('is-out');
+    if (src) {
+      settleBack();
+      leaveFrom(partOf(src), !calm.matches);
+    }
+    if (!calm.matches && !strip.slide && !strip.drag && !strip.at && flight.state === 'open') vacate();
   }
 
   // The gallery follows along behind, so closing always lands on the catch you ended on.
