@@ -246,43 +246,74 @@
     return { key: start + '-Winter', label: 'Winter ' + start + '–' + String(start + 1).slice(2) };
   }
 
+  // The page is measured only when it changes size, never while it scrolls. The bobber then glides
+  // after the scroll position with `transform`, so uneven scroll events don't show up as jumps.
   const gauge = $('#gauge');
+  const gaugeBob = $('#gaugeBob');
+  const stillWater = matchMedia('(prefers-reduced-motion: reduce)');
   let gaugeMarks = [];
+  let gaugeSize = { track: 0, max: 1, bed: Infinity };
+  const bob = { y: 0, v: 0, last: 0, raf: 0 };
   function buildGauge() {
+    const wasHidden = gauge.hidden;
     const marks = $$('#gallery .season');
     const onGallery = $('#view-gallery').classList.contains('is-active');
     gauge.hidden = !onGallery || marks.length < 2;
     if (gauge.hidden) { gaugeMarks = []; return; }
-    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    gaugeMarks = marks.map(el => ({
-      el,
-      label: el.dataset.season,
-      at: Math.min(1, Math.max(0, (el.getBoundingClientRect().top + scrollY - innerHeight * 0.4) / max)),
-    }));
+    gaugeMarks = marks.map(el => ({ el, label: el.dataset.season }));
     $('#gaugeTicks').innerHTML = gaugeMarks.map((m, i) =>
-      `<div class="gauge-tick" data-i="${i}" style="top:${(m.at * 100).toFixed(2)}%"><span>${esc(m.label)}</span></div>`).join('');
+      `<div class="gauge-tick" data-i="${i}"><span>${esc(m.label)}</span></div>`).join('');
+    gaugeMarks.forEach((m, i) => { m.tick = $('#gaugeTicks').children[i]; });
+    measureGauge();
+    if (wasHidden) { bob.y = bobTarget(); bob.v = 0; }
     moveGauge();
   }
+  function measureGauge() {
+    if (gauge.hidden) return;
+    const top = el => el.getBoundingClientRect().top + scrollY;
+    const bed = $('#lakebed');
+    gaugeSize = {
+      track: gauge.clientHeight,
+      max: Math.max(1, document.documentElement.scrollHeight - innerHeight),
+      bed: bed.hidden ? Infinity : top(bed),
+    };
+    gaugeMarks.forEach(m => { m.top = top(m.el); });
+    gaugeMarks.forEach(m => {
+      m.tick.style.top = (Math.min(1, Math.max(0, (m.top - innerHeight * 0.4) / gaugeSize.max)) * 100).toFixed(2) + '%';
+    });
+  }
+  const bobTarget = () => Math.min(1, Math.max(0, scrollY / gaugeSize.max)) * gaugeSize.track;
   function moveGauge() {
     if (gauge.hidden) return;
-    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    const f = Math.min(1, Math.max(0, scrollY / max));
-    $('#gaugeBob').style.top = (f * 100).toFixed(2) + '%';
     // Hide the gauge over the header and once the lakebed is in view, where it would sit on top of them.
-    const bed = $('#lakebed');
-    const atBed = !bed.hidden && bed.getBoundingClientRect().top < innerHeight * 0.8;
-    gauge.classList.toggle('is-away', atBed || scrollY < 60);
+    gauge.classList.toggle('is-away', scrollY < 60 || gaugeSize.bed - scrollY < innerHeight * 0.8);
     let now = 0;
-    gaugeMarks.forEach((m, i) => { if (m.el.getBoundingClientRect().top < innerHeight * 0.5) now = i; });
-    $$('#gaugeTicks .gauge-tick').forEach((t, i) => t.classList.toggle('is-now', i === now));
+    gaugeMarks.forEach((m, i) => { if (m.top - scrollY < innerHeight * 0.5) now = i; });
+    gaugeMarks.forEach((m, i) => m.tick.classList.toggle('is-now', i === now));
+    if (!bob.raf) { bob.last = performance.now(); bob.raf = requestAnimationFrame(glideBob); }
   }
-  let gaugeQueued = false;
-  addEventListener('scroll', () => {
-    if (gaugeQueued) return;
-    gaugeQueued = true;
-    requestAnimationFrame(() => { gaugeQueued = false; moveGauge(); });
-  }, { passive: true });
-  addEventListener('resize', () => requestAnimationFrame(buildGauge));
+  // A spring that eases in, catches up in about a third of a second, and never overshoots.
+  function glideBob(t) {
+    const target = bobTarget(), k = 14;
+    const dt = Math.min(0.05, Math.max(0.001, (t - bob.last) / 1000));
+    bob.last = t;
+    const gap = bob.y - target, pull = (bob.v + k * gap) * dt, fade = Math.exp(-k * dt);
+    bob.y = target + (gap + pull) * fade;
+    bob.v = (bob.v - k * pull) * fade;
+    const settled = stillWater.matches || (Math.abs(bob.y - target) < 0.1 && Math.abs(bob.v) < 2);
+    if (settled) { bob.y = target; bob.v = 0; }
+    gaugeBob.style.transform = `translateY(${bob.y.toFixed(2)}px)`;
+    bob.raf = settled || gauge.hidden ? 0 : requestAnimationFrame(glideBob);
+  }
+  addEventListener('scroll', moveGauge, { passive: true });
+  // Phones resize the page as their address bar slides away, so wait until that is over.
+  let gaugeTimer;
+  const remeasure = () => {
+    clearTimeout(gaugeTimer);
+    gaugeTimer = setTimeout(() => { measureGauge(); moveGauge(); }, 150);
+  };
+  addEventListener('resize', remeasure);
+  if ('ResizeObserver' in window) new ResizeObserver(remeasure).observe($('#gallery'));
   gauge.addEventListener('click', e => {
     const t = e.target.closest('.gauge-tick');
     if (t) gaugeMarks[+t.dataset.i]?.el.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -75,3 +75,22 @@ test('the page stays put behind an open card', async ({ page }) => {
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => scrollY)).toBe(before);
 });
+
+test('the bobber glides to where you are in the diary', async ({ page }) => {
+  const steps = await page.evaluate(() => new Promise(done => {
+    const bob = document.querySelector('#gaugeBob'), seen = [];
+    scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2);
+    const look = () => {
+      seen.push(bob.getBoundingClientRect().top);
+      if (seen.length < 12) requestAnimationFrame(look); else done(seen);
+    };
+    look();
+  }));
+  expect(new Set(steps.map(Math.round)).size, 'several steps, not one jump').toBeGreaterThan(3);
+  await expect.poll(() => page.evaluate(() => {
+    const track = document.querySelector('#gauge').getBoundingClientRect();
+    const bob = document.querySelector('#gaugeBob').getBoundingClientRect();
+    const here = scrollY / (document.documentElement.scrollHeight - innerHeight);
+    return Math.abs((bob.top + bob.height / 2 - track.top) / track.height - here);
+  })).toBeLessThan(0.01);
+});

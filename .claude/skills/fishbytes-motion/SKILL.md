@@ -28,6 +28,7 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - Animate only `transform` and `opacity`. No animated shadows, filters, blend modes or background positions.
 - Run it with `element.animate()` in one keyframe pair, so the browser can do it without the page's help.
 - Keep the lake moving while a card turns. Pausing it saved almost nothing and the owner noticed the freeze.
+- Anything that follows the scroll, like the gauge's bobber, glides after it on a spring with `transform`. Measure the page when it changes size, not while it scrolls.
 - Don't fetch, decode or re-render during the movement.
 - With reduced motion, open and close at once.
 

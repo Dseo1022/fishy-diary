@@ -893,7 +893,9 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   position: fixed;
   z-index: 15;
   top: 90px;
-  bottom: 120px;
+  /* svh: the same height whether or not the phone's address bar is showing */
+  height: calc(100vh - 210px);
+  height: calc(100svh - 210px);
   right: 2px;
   width: 4px;
   background: rgba(111, 216, 255, .14);
@@ -910,12 +912,13 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   width: 14px;
   height: 20px;
   translate: -50% -50%;
+  will-change: transform;
   background: linear-gradient(var(--pink) 0 45%, var(--paper) 45% 55%, var(--paper) 55%);
   box-shadow: 0 0 0 2px var(--ink-dark);
 }
 @media (min-width: 1340px) {
   /* in the margin beside the gallery, labels facing the photos */
-  .gauge { top: 150px; bottom: 150px; left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
+  .gauge { top: 150px; bottom: 150px; height: auto; left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
   .gauge-tick { width: 14px; left: -5px; cursor: pointer; }
   .gauge-tick span {
     display: block;
