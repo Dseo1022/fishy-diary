@@ -19,7 +19,6 @@
     'Striped Bass', 'Salmon'];
   const COMMON_BAIT = ['Nightcrawler', 'Minnow', 'Spinner', 'Crankbait', 'Soft plastic worm', 'Jig', 'Spoon',
     'Topwater popper', 'Fly', 'PowerBait', 'Corn', 'Cricket'];
-  const TAPES = ['#ffd0dc', '#c9ecfb', '#cff3df', '#fff0b0', '#e3d9fa'];
   const COORD_RE = /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/;
 
   // ---------- Demo mode ----------
@@ -316,13 +315,10 @@
   function cardHTML(c, i, isPB) {
     const h = hashOf(c.id);
     const tilt = ((h % 7) - 3) * 0.8;
-    const tapeTilt = ((h >> 3) % 9) - 4;
     const src = c.thumb || c.photo;
     return `
       <button class="card${isPB ? ' is-pb' : ''}" type="button" data-open="${esc(c.id)}"
-        style="--tilt:${tilt}deg; --tape:${TAPES[h % TAPES.length]}; --tape-tilt:${tapeTilt}deg; --i:${Math.min(i, 12)}"
->
-        <span class="tape" aria-hidden="true"></span>
+        style="--tilt:${tilt}deg; --i:${Math.min(i, 12)}">
         ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
         <span class="photo">${src ? `<img src="${esc(src)}" alt="" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : fishSvg('ph-fish')}</span>
         <span class="glare" aria-hidden="true"><i></i></span>
@@ -1216,8 +1212,6 @@
     if (el.classList.contains('card')) {
       const copy = document.createElement('div');
       copy.className = el.className;
-      copy.style.setProperty('--tape', el.style.getPropertyValue('--tape'));
-      copy.style.setProperty('--tape-tilt', el.style.getPropertyValue('--tape-tilt'));
       copy.innerHTML = el.innerHTML;
       flyerFront.replaceChildren(copy);
     } else {

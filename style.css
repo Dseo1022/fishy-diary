@@ -268,7 +268,11 @@ svg { shape-rendering: crispEdges; }
   text-align: left;
   cursor: pointer;
   position: relative;
-  display: block;
+  /* a column, so a card stretched to match its neighbor keeps its photo at the top */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   width: 100%;
   padding: 0 0 12px;
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
@@ -278,20 +282,6 @@ svg { shape-rendering: crispEdges; }
 }
 .card:focus-visible { --bd: var(--gold); outline: none; }
 @keyframes pop-in { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }
-.tape {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  width: 60px;
-  height: 20px;
-  translate: -50% 0;
-  rotate: var(--tape-tilt, -4deg);
-  background: var(--tape);
-  opacity: .9;
-  z-index: 2;
-  /* zig-zag pixel ends */
-  clip-path: polygon(0 0, 100% 0, 92% 25%, 100% 50%, 92% 75%, 100% 100%, 0 100%, 8% 75%, 0 50%, 8% 25%);
-}
 .card .photo {
   display: block;
   border-radius: 15px 15px 0 0;
@@ -1057,8 +1047,6 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   55% { opacity: 1; transform: translateY(-16px) scale(1.05) rotate(2deg); }
   100% { opacity: 1; transform: none; }
 }
-.card.is-rising .tape { animation: tape-slap .3s .55s cubic-bezier(.3, 1.5, .6, 1) backwards; }
-@keyframes tape-slap { from { opacity: 0; scale: 1.8; } }
 .card.is-rising .pb-sticker { animation: stamp .4s .85s cubic-bezier(.3, 1.6, .6, 1) backwards; }
 @keyframes stamp { from { opacity: 0; scale: 3; rotate: -25deg; } }
 .card.is-fresh { --bd: var(--gold); }
