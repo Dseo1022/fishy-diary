@@ -133,3 +133,19 @@ test('with reduced motion the next catch just appears, and nothing moves', async
   await expect(heading(page)).toHaveText('Bluegill');
   expect(await page.locator('#detailDialog').evaluate(d => d.getAnimations({ subtree: true }).length)).toBe(0);
 });
+
+test('moving along leaves nothing behind for the next flip to carry', async ({ page }) => {
+  await open(page);
+  for (let i = 1; i <= 3; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => openId(page), { intervals: [50] }).toBe(await cardId(page, i));
+    await resting(page);
+  }
+  // only the open card has its full-size photo
+  await expect(page.locator('#detailBody img[data-sharp]')).toHaveCount(1);
+  await expect(page.locator('.page.side img[data-sharp]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+  const left = await page.locator('.page').evaluateAll(all => all.map(p => [p.classList.contains('side') && !p.hidden, p.style.transform, p.getAnimations().length, p.querySelector('.veil').style.opacity]));
+  expect(left).toEqual([0, 1, 2].map(() => [false, '', 0, '']));
+});

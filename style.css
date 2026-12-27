@@ -654,7 +654,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .page.side .catch-scroll { overflow: hidden; }
 /* only the open card's sky moves, once it has turned over */
 .page.side .wash *, .page.side .wash *::before, .page.side .wash *::after,
-.flyer:not(.is-flat) .wash *, .flyer:not(.is-flat) .wash *::before, .flyer:not(.is-flat) .wash *::after { animation: none !important; }
+.flyer:not(.is-alive) .wash *, .flyer:not(.is-alive) .wash *::before, .flyer:not(.is-alive) .wash *::after { animation: none !important; }
 .strip-btn {
   position: absolute; z-index: 1; top: 50%; left: 50%;
   width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; border-radius: 14px;

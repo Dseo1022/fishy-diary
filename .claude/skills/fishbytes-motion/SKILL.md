@@ -38,9 +38,12 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - Keep the lake moving while a card turns. Pausing it saved almost nothing and the owner noticed the freeze.
 - Anything that follows the scroll, like the gauge's bobber, glides after it on a spring with `transform`. Measure the page when it changes size, not while it scrolls.
 - Don't fetch, decode or re-render during the movement.
+- When a card lands, do the follow-up work (sharp photo, neighbors, moving sky, float) in small steps, not in one go. All at once made the landing stutter and the owner noticed.
 - With reduced motion, open and close at once.
 
 ## Before calling it smooth
+- Test the whole sequence with photos stored in the diary: open, swipe twice, close, reopen, close. Nothing from the strip may stay behind, and only the open card keeps its full-size photo.
+- After any change to open cards, measure opening, landing and closing again against the previous version, not only the new part.
 - Count late frames at 1920px wide and on a phone slowed four times, opening and closing, several times each.
 - Look at still frames from the middle of the movement, not only the start and end.
 - A test browser is not a real device. Say so, and ask the owner how it feels on theirs.
