@@ -44,6 +44,7 @@ body {
   background: var(--abyss);
   padding-bottom: calc(116px + env(safe-area-inset-bottom));
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 /* The page is a lake: sunlit at the surface (today), darker the deeper you scroll (older catches). */
@@ -56,7 +57,9 @@ body::before {
   /* stops never come before 600px, so a short page fades smoothly instead of jumping to a darker band */
   background: linear-gradient(180deg, var(--bg-top) 0, #1b5797 600px, #143f7a max(25%, 1000px), #0d2a5c max(50%, 1500px), #071739 max(75%, 2000px), var(--abyss) max(92%, 2400px));
 }
-body:has(dialog[open]) { overflow: hidden; }
+/* The page only scrolls up and down: whatever pokes out at the sides is cut off here. */
+html { overflow-x: hidden; }
+html:has(dialog[open]) { overflow: hidden; }
 h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
 p { margin: 0; }
 a { color: var(--aqua); }
@@ -312,7 +315,7 @@ svg { shape-rendering: crispEdges; }
     linear-gradient(180deg, #2b4fa6, #1a3270);
   position: relative;
 }
-.card .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card .photo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .card .photo .ph-fish { position: absolute; inset: 0; margin: auto; width: 64%; height: auto; }
 .pb-sticker {
   --bd: var(--gold-deep);
@@ -640,7 +643,38 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .catch-view[open] { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
 .catch-view::backdrop { background: none; }
 .scrim { position: absolute; inset: 0; background: #040b26; opacity: 0; }
-.flyer { position: relative; width: min(430px, 100%); transform-style: preserve-3d; will-change: transform; }
+/* the open card and its two neighbors share one spot; app.js moves them along the strip */
+.catch-view, .catch-scroll { touch-action: pan-y pinch-zoom; }
+.page { grid-area: 1 / 1; position: relative; width: min(430px, 100% - 16px); min-width: 0; }
+.veil { position: absolute; z-index: 3; inset: 0; background: #040b26; opacity: 0; pointer-events: none; }
+.page.side { pointer-events: none; }
+.page.side .flyer-back { transform: none; }
+.page.side { opacity: 0; transition: opacity .35s; }
+.has-strip .page.side { opacity: 1; }
+.page.side .catch-scroll { overflow: hidden; }
+/* only the open card's sky moves, once it has turned over */
+.page.side .wash *, .page.side .wash *::before, .page.side .wash *::after,
+.flyer:not(.is-flat) .wash *, .flyer:not(.is-flat) .wash *::before, .flyer:not(.is-flat) .wash *::after { animation: none !important; }
+.strip-btn {
+  position: absolute; z-index: 1; top: 50%; left: 50%;
+  width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; border-radius: 14px;
+  display: grid; place-items: center; cursor: pointer; color: inherit; background: rgba(10, 22, 62, .82);
+  opacity: 0; transition: opacity .35s;
+}
+.strip-btn .px { width: 21px; height: 21px; }
+.strip-btn.is-prev { translate: -257px 0; }
+.strip-btn.is-next { translate: 257px 0; }
+.strip-btn.is-prev .px { scale: -1 1; }
+.has-strip .strip-btn { opacity: 1; }
+.has-strip .strip-btn[aria-disabled=true] { opacity: .3; cursor: default; }
+@media (hover: hover) { .strip-btn:not([aria-disabled=true]):hover { background: #1d3a86; } }
+/* no room beside the card: swipe instead. The buttons stay for screen readers and keyboards. */
+@media (max-width: 719px) {
+  .strip-btn:not(:focus-visible) { clip-path: inset(50%); }
+  .strip-btn.is-prev { left: 34px; translate: none; }
+  .strip-btn.is-next { left: calc(100% - 34px); translate: none; }
+}
+.flyer { position: relative; width: 100%; transform-style: preserve-3d; will-change: transform; }
 .flyer-front, .flyer-back { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .flyer-front { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .flyer-front .card { height: 100%; rotate: none; animation: none; }
@@ -890,7 +924,9 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   position: fixed;
   z-index: 15;
   top: 90px;
-  bottom: 120px;
+  /* svh: the same height whether or not the phone's address bar is showing */
+  height: calc(100vh - 210px);
+  height: calc(100svh - 210px);
   right: 2px;
   width: 4px;
   background: rgba(111, 216, 255, .14);
@@ -907,12 +943,13 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
   width: 14px;
   height: 20px;
   translate: -50% -50%;
+  will-change: transform;
   background: linear-gradient(var(--pink) 0 45%, var(--paper) 45% 55%, var(--paper) 55%);
   box-shadow: 0 0 0 2px var(--ink-dark);
 }
 @media (min-width: 1340px) {
   /* in the margin beside the gallery, labels facing the photos */
-  .gauge { top: 150px; bottom: 150px; left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
+  .gauge { top: 150px; bottom: 150px; height: auto; left: calc(50% - 500px - 150px); right: auto; width: 3px; pointer-events: auto; }
   .gauge-tick { width: 14px; left: -5px; cursor: pointer; }
   .gauge-tick span {
     display: block;
@@ -994,10 +1031,43 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 [data-weather=partly] .c2 { display: none; }
 [data-weather=cloudy] .cloud, [data-weather=rainy] .cloud, [data-weather=stormy] .cloud { --cloud: #c6cde3; }
 [data-weather=cloudy] .orb, [data-weather=rainy] .orb, [data-weather=stormy] .orb, [data-weather=foggy] .orb { opacity: .45; }
-[data-weather=rainy] .rain, [data-weather=stormy] .rain {
-  display: block; inset: 0;
-  background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(210, 230, 255, .5) 14px 16px, transparent 16px 30px);
-  -webkit-mask-image: linear-gradient(transparent 30%, #000); mask-image: linear-gradient(transparent 30%, #000);
+/* two sheets of falling drops, the nearer one faster */
+:is([data-weather=rainy], [data-weather=stormy], [data-weather=snowy]) .rain { display: block; inset: 0 -30px; transform: skewX(-12deg); }
+.rain::before, .rain::after { content: ""; position: absolute; inset: -60px 0 0; background: var(--drops) 0 0 / 60px 60px; animation: fall 1.1s linear infinite; }
+.rain::after { opacity: .5; background-position: 27px 19px; animation-duration: 1.7s; }
+.wash { --drops: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' fill='%23d2e6ff' fill-opacity='.55'%3E%3Cpath d='M6 4h2v11H6zM29 24h2v11h-2zM48 43h2v11h-2zM42 8h2v8h-2z'/%3E%3C/svg%3E"); }
+.wash[data-weather=stormy] .rain::before { animation-duration: .8s; }
+.wash[data-weather=snowy] { --drops: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' fill='%23fff' fill-opacity='.75'%3E%3Cpath d='M6 6h3v3H6zM30 26h3v3h-3zM49 46h3v3h-3z'/%3E%3C/svg%3E"); }
+.wash[data-weather=snowy] .rain::before { animation-duration: 5s; }
+.wash[data-weather=snowy] .rain::after { animation-duration: 8s; }
+@keyframes fall { to { transform: translateY(60px); } }
+
+/* the sky keeps moving while the card is open: clouds drift, the sun or moon glows, stars twinkle */
+.wash .c1 { animation: cloud-drift 13s ease-in-out infinite alternate; }
+.wash .c2 { animation: cloud-back 19s ease-in-out infinite alternate; }
+.wash[data-weather=windy] .c1 { display: block; animation-duration: 5s; }
+@keyframes cloud-drift { to { transform: translateX(-18px); } }
+@keyframes cloud-back { to { transform: translateX(12px); } }
+.wash .glow {
+  position: absolute; right: -4px; top: -10px; width: 104px; height: 104px;
+  background: radial-gradient(closest-side, var(--orb) 25%, transparent); opacity: .14; transform: scale(.92);
+  animation: glow 6s ease-in-out infinite alternate;
+}
+:is(.wash-dawn, .wash-dusk) .glow { top: -50px; }
+:is([data-weather=cloudy], [data-weather=rainy], [data-weather=stormy], [data-weather=foggy]) .glow { display: none; }
+@keyframes glow { from { opacity: .14; transform: scale(.92); } to { opacity: .38; transform: scale(1.08); } }
+.wash .stars { display: none; position: absolute; inset: 0; }
+.wash-night .stars { display: block; }
+.wash-night:is([data-weather=cloudy], [data-weather=rainy], [data-weather=stormy], [data-weather=foggy], [data-weather=snowy]) .stars { display: none; }
+.stars::before, .stars::after { content: ""; position: absolute; left: 45%; top: 14px; width: 3px; height: 3px; background: #eaf6ff; animation: twinkle 4.6s ease-in-out infinite; }
+.stars::before { box-shadow: 62px 9px #eaf6ff, 108px 58px #eaf6ff, -96px -5px #eaf6ff, 170px -4px #eaf6ff; }
+.stars::after { left: 58%; top: 52px; box-shadow: -40px -44px #ffe9b0, 74px 10px #eaf6ff, 24px -28px #eaf6ff, -150px 24px #eaf6ff; animation-duration: 6.4s; animation-direction: alternate-reverse; }
+
+@media (max-width: 719px) {
+  .detail-rows { padding-inline: 18px; grid-template-columns: 4.5em minmax(0, 1fr); column-gap: 10px; }
+  .wash, .detail-size { padding-left: 18px; }
+  .detail-note { margin-inline: 18px; }
+  .detail-foot { padding-inline: 6px; }
 }
 
 /* ---------- Pixel icons ---------- */
@@ -1075,7 +1145,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .glare i { position: absolute; inset: -60%; opacity: 0; transition: opacity .35s; background: radial-gradient(closest-side, rgba(255, 255, 255, .17), transparent 62%); }
 .card.is-pb .glare i { background: linear-gradient(115deg, transparent 36%, rgba(255, 122, 200, .38) 43%, rgba(255, 226, 122, .42) 48%, rgba(122, 255, 210, .38) 53%, rgba(122, 180, 255, .38) 58%, transparent 65%); }
 .card.is-leaning .glare i { opacity: 1; }
-.foil { display: none; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, rgba(255, 122, 200, .3) 40%, rgba(255, 226, 122, .36) 48%, rgba(122, 255, 210, .3) 56%, transparent 72%); }
+.foil { display: none; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, rgba(255, 122, 200, .4) 40%, rgba(255, 226, 122, .5) 48%, rgba(122, 255, 210, .4) 56%, transparent 72%); }
 .foil.is-on { display: block; }
 
 /* ---------- Motion preferences ---------- */
