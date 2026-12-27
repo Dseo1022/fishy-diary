@@ -2,7 +2,7 @@ const { test, expect, cards } = require('./helpers');
 
 const detail = page => page.locator('#detailDialog');
 const leftovers = page => page.evaluate(() =>
-  document.querySelectorAll('.is-out, #flyerFront > *').length + document.body.classList.contains('is-turning'));
+  document.querySelectorAll('.is-out, #flyerFront > *').length);
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/index.html?demo');
@@ -25,7 +25,12 @@ test('a card turns over to its details and back into its place', async ({ page }
 
 test('pressing Escape halfway through the turn sends the card back', async ({ page }) => {
   await cards(page).first().click();
-  await expect(page.locator('body')).toHaveClass(/is-turning/);
+  // mid-turn: the card is in the air, and the lake behind it keeps moving
+  const mid = await page.evaluate(() => ({
+    turning: document.querySelector('#flyer').getAnimations().length,
+    bubbles: getComputedStyle(document.querySelector('.bubbles span')).animationPlayState,
+  }));
+  expect(mid).toEqual({ turning: 1, bubbles: 'running' });
   await page.keyboard.press('Escape');
   await expect(detail(page)).toBeHidden();
   expect(await leftovers(page)).toBe(0);

@@ -18,7 +18,7 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 ## Keeping it smooth
 - Animate only `transform` and `opacity`. No animated shadows, filters, blend modes or background positions.
 - Run it with `element.animate()` in one keyframe pair, so the browser can do it without the page's help.
-- Pause the lake while a card moves (`body.is-turning`).
+- Keep the lake moving while a card turns. Pausing it saved almost nothing and the owner noticed the freeze.
 - Don't fetch, decode or re-render during the movement.
 - With reduced motion, open and close at once.
 

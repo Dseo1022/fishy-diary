@@ -1228,7 +1228,6 @@
 
   function turnCard(from, to, ms, shade) {
     flyer.classList.remove('is-flat');
-    document.body.classList.add('is-turning');
     flight.turn = flyer.animate({ transform: [from, to] }, { duration: ms, easing: TURN_EASE, fill: 'both' });
     flight.fade = scrim.animate({ opacity: shade }, { duration: ms * 0.8, easing: 'ease-out', fill: 'both' });
     flight.turn.onfinish = () => flight.state === 'opening' ? settle() : dropDetail();
@@ -1261,7 +1260,6 @@
     scrim.style.opacity = 0.72;
     flyer.classList.add('is-flat');
     if (flight.turn) { flight.turn.cancel(); flight.fade.cancel(); }
-    document.body.classList.remove('is-turning');
     const c = catches.find(x => x.id === detailBody.dataset.id);
     const small = detailBody.querySelector('.detail-photo img');
     if (!c || !small || !c.thumb || !c.photo) return;
@@ -1301,7 +1299,6 @@
     flight.el = flight.turn = flight.fade = null;
     scrim.style.opacity = '';
     flyerFront.replaceChildren();
-    document.body.classList.remove('is-turning');
     document.documentElement.style.scrollbarGutter = '';
   }
   detailDialog.addEventListener('cancel', e => { e.preventDefault(); closeDetail(); });
