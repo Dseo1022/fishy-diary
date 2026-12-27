@@ -38,6 +38,9 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - Keep the lake moving while a card turns. Pausing it saved almost nothing and the owner noticed the freeze.
 - Anything that follows the scroll, like the gauge's bobber, glides after it on a spring with `transform`. Measure the page when it changes size, not while it scrolls.
 - Don't fetch, decode or re-render during the movement.
+- Never open the catch view with `showModal()`. It switches off the page behind it, which redraws the whole lake on opening and again on closing (about 400 ms each in Safari's engine, even for an empty dialog). It opens with `show()`, and app.js handles Escape, the back gesture, Tab and page scrolling.
+- No blurred `box-shadow` on gallery cards. The soft shadow is a ready-made picture in style.css.
+- On touch screens, cards out of sight are skipped with `content-visibility`, each with its exact height.
 - When a card lands, do the follow-up work (sharp photo, neighbors, moving sky, float) in small steps, not in one go. All at once made the landing stutter and the owner noticed.
 - With reduced motion, open and close at once.
 
@@ -46,4 +49,5 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - After any change to open cards, measure opening, landing and closing again against the previous version, not only the new part.
 - Count late frames at 1920px wide and on a phone slowed four times, opening and closing, several times each.
 - Look at still frames from the middle of the movement, not only the start and end.
+- Test in Safari's engine too (WebKitGTK: `apt-get install webkit2gtk-driver xvfb`). Every browser on an iPhone uses it, Chrome included, and Chrome's engine hid a half-second freeze three times.
 - A test browser is not a real device. Say so, and ask the owner how it feels on theirs.
