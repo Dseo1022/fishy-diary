@@ -319,7 +319,7 @@
     const tapeTilt = ((h >> 3) % 9) - 4;
     const src = c.thumb || c.photo;
     return `
-      <button class="card" type="button" data-open="${esc(c.id)}"
+      <button class="card${isPB ? ' is-pb' : ''}" type="button" data-open="${esc(c.id)}"
         style="--tilt:${tilt}deg; --tape:${TAPES[h % TAPES.length]}; --tape-tilt:${tapeTilt}deg; --i:${Math.min(i, 12)}"
 >
         <span class="tape" aria-hidden="true"></span>
@@ -1068,6 +1068,8 @@
         <button type="button" class="btn btn-primary" data-edit>${ico('pencil')} Edit</button>
       </div>`;
     detailBody.dataset.id = c.id;
+    const img = detailBody.querySelector('.detail-photo img');
+    if (img && c.thumb && /^(data:image\/[\w+.-]+;base64,[\w+/=]+|demo\/[\w-]+\.(jpg|png|webp))$/.test(c.thumb)) img.style.backgroundImage = `url("${c.thumb}")`;
     detailDialog.showModal();
     detailDialog.scrollTop = 0;
   }
@@ -1145,18 +1147,133 @@
     }
   });
 
+  // ---------- Card tilt and the catch flip ----------
+  // Cards lean toward a mouse pointer like collectible cards in a game; opening one flips it
+  // into the catch view and closing flips the photo back into its card.
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  const canFlip = () => 'startViewTransition' in document && !calm.matches;
+  let tilted = null, tiltFrame = 0, flipping = false;
+
+  function untilt() {
+    cancelAnimationFrame(tiltFrame);
+    if (tilted) tilted.classList.remove('is-tilting');
+    tilted = null;
+  }
+  gallery.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !finePointer.matches || calm.matches || flipping) return;
+    const card = e.target.closest('.card');
+    if (card !== tilted) untilt();
+    if (!card) return;
+    tilted = card;
+    cancelAnimationFrame(tiltFrame);
+    tiltFrame = requestAnimationFrame(() => {
+      const r = card.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      card.style.setProperty('--rx', ((0.5 - y) * 16).toFixed(2) + 'deg');
+      card.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(2) + 'deg');
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      card.classList.add('is-tilting');
+    });
+  });
+  gallery.addEventListener('pointerleave', untilt);
+
+  // The element that flies: a whole gallery card, or the photo of a Stats row.
+  const flyerOf = el => el && (el.classList.contains('card') ? el : el.querySelector('.thumb, .rosette'));
+  const detailPhoto = () => detailBody.querySelector('.detail-photo img, .detail-photo .ph');
+  function onScreenSource(id) {
+    return [...document.querySelectorAll(`.view.is-active [data-open="${CSS.escape(id)}"]`)].find(el => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.width > 0;
+    });
+  }
+
+  // Wait briefly for the full-size photo, so the flip lands on a picture instead of an empty frame.
+  const preload = src => { const i = new Image(); i.src = src; return i.decode().catch(() => {}); };
+
+  async function openWithFlip(id, src) {
+    const flyer = flyerOf(src);
+    if (!canFlip() || !flyer || flipping) return openDetail(id);
+    untilt();
+    flipping = true;
+    const c = catches.find(x => x.id === id);
+    if (c && c.photo) await Promise.race([preload(c.photo), wait(350)]);
+    const html = document.documentElement;
+    html.classList.add('vt-open');
+    flyer.style.viewTransitionName = 'catch-photo';
+    const t = document.startViewTransition(() => {
+      flyer.style.viewTransitionName = '';
+      flyer.classList.add('is-lifted');
+      openDetail(id);
+      const photo = detailPhoto();
+      if (photo) photo.style.viewTransitionName = 'catch-photo';
+      detailDialog.style.viewTransitionName = 'catch-sheet';
+    });
+    t.finished.finally(() => {
+      flipping = false;
+      html.classList.remove('vt-open');
+      flyer.classList.remove('is-lifted');
+      flyer.style.viewTransitionName = '';
+      detailDialog.style.viewTransitionName = '';
+      const photo = detailPhoto();
+      if (photo) photo.style.viewTransitionName = '';
+    });
+  }
+
+  function closeDetail() {
+    if (!detailDialog.open) return;
+    const photo = detailPhoto();
+    const flyer = flyerOf(onScreenSource(detailBody.dataset.id));
+    if (!canFlip() || !flyer || !photo || flipping) return detailDialog.close();
+    flipping = true;
+    const html = document.documentElement;
+    html.classList.add('vt-close');
+    photo.style.viewTransitionName = 'catch-photo';
+    detailDialog.style.viewTransitionName = 'catch-sheet';
+    const t = document.startViewTransition(() => {
+      photo.style.viewTransitionName = '';
+      detailDialog.style.viewTransitionName = '';
+      detailDialog.close();
+      flyer.style.viewTransitionName = 'catch-photo';
+    });
+    t.finished.finally(() => {
+      flipping = false;
+      html.classList.remove('vt-close');
+      flyer.style.viewTransitionName = '';
+      ripple(flyer);
+    });
+  }
+
+  // A small ripple where the photo lands back in the lake.
+  function ripple(el) {
+    const r = el.getBoundingClientRect();
+    const fx = document.createElement('div');
+    fx.className = 'catch-fx splash is-ripple';
+    fx.setAttribute('aria-hidden', 'true');
+    fx.style.left = (r.left + scrollX + r.width / 2) + 'px';
+    fx.style.top = (r.top + scrollY + r.height * 0.55) + 'px';
+    fx.innerHTML = '<span class="fx-ring"></span><span class="fx-ring r2"></span>' + burst(8, 'fx-drop', 30, 70, -160, -20);
+    document.body.append(fx);
+    setTimeout(() => fx.remove(), 1200);
+  }
+  detailDialog.addEventListener('cancel', e => { e.preventDefault(); closeDetail(); });
+
   // ---------- Global events ----------
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-open], [data-action="new"], [data-view], [data-close]');
     if (!el) return;
-    if (el.dataset.open) openDetail(el.dataset.open);
+    if (el.dataset.open) openWithFlip(el.dataset.open, el);
     else if (el.dataset.action === 'new') openForm();
     else if (el.dataset.view) switchView(el.dataset.view);
-    else if (el.hasAttribute('data-close')) el.closest('dialog').close();
+    else if (el.hasAttribute('data-close')) {
+      const d = el.closest('dialog');
+      if (d === detailDialog) closeDetail(); else d.close();
+    }
   });
 
   for (const d of [catchDialog, detailDialog, $('#editorDialog')]) {
-    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('click', e => { if (e.target === d) (d === detailDialog ? closeDetail() : d.close()); });
   }
 
   filterSel.addEventListener('change', () => {

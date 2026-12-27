@@ -273,7 +273,7 @@ svg { shape-rendering: crispEdges; }
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   padding: 8px 8px 10px;
   rotate: var(--tilt);
-  transition: rotate .2s ease-out, translate .2s ease-out;
+  transition: rotate .2s ease-out, translate .2s ease-out, transform .4s cubic-bezier(.2, .8, .3, 1);
   animation: pop-in .4s cubic-bezier(.3, 1.4, .6, 1) backwards;
   animation-delay: calc(var(--i) * 45ms);
 }
@@ -620,7 +620,7 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 
 /* ---------- Detail view ---------- */
 .detail-photo { padding: 16px 20px 0; }
-.detail-photo img { --bd: var(--aqua-deep); display: block; width: 100%; max-height: 50vh; object-fit: cover; background: linear-gradient(180deg, #2b4fa6, #1a3270); }
+.detail-photo img { --bd: var(--aqua-deep); display: block; width: 100%; max-height: 50vh; object-fit: cover; background: linear-gradient(180deg, #2b4fa6, #1a3270) center / cover; }
 .detail-photo .ph {
   aspect-ratio: 16 / 9; display: grid; place-items: center;
   background: linear-gradient(180deg, #2b4fa6, #1a3270);
@@ -1052,6 +1052,70 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 .card.is-fresh { --bd: var(--gold); }
 
 /* ---------- Motion preferences ---------- */
+/* ---------- Card tilt and the catch flip ---------- */
+/* Mouse only: the card leans toward the pointer and catches the light; personal bests shine like foil cards. */
+.card.is-tilting {
+  rotate: 0deg;
+  translate: 0 -6px;
+  transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.04);
+  transition: rotate .2s ease-out, translate .2s ease-out, transform .1s linear;
+  z-index: 2;
+}
+.card::after {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%);
+  mix-blend-mode: overlay;
+  transition: opacity .25s;
+}
+.card.is-pb::after {
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 50%),
+    linear-gradient(115deg, transparent 25%, #ff7ac8 38%, #ffe27a 46%, #7affd2 54%, #7ab4ff 62%, transparent 75%) var(--mx, 50%) 50% / 300% 100%;
+  mix-blend-mode: color-dodge;
+}
+.card.is-tilting::after { opacity: 1; }
+.card.is-pb.is-tilting::after { opacity: .45; }
+
+/* Opening: the card spins twice as it flies to the catch view and turns into the photo. */
+.is-lifted { visibility: hidden; }
+/* the page behind fades with a plain blend: the default cross-blend of two full-screen layers costs frames */
+:root:is(.vt-open, .vt-close)::view-transition-image-pair(root) { isolation: auto; }
+:root:is(.vt-open, .vt-close)::view-transition-old(root) { animation: none; }
+:root:is(.vt-open, .vt-close)::view-transition-new(root) { animation: vt-fade-in .2s ease-out both; mix-blend-mode: normal; }
+/* the flying photo stays above the sheet it lands in */
+::view-transition-group(catch-photo) { z-index: 3; }
+::view-transition-group(catch-sheet) { z-index: 2; }
+:root.vt-open dialog.sheet[open] { animation: none; }
+:root.vt-open::view-transition-group(catch-photo) { animation-duration: .7s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+:root.vt-open::view-transition-image-pair(catch-photo) { animation: catch-flip-open .7s cubic-bezier(.2, .8, .2, 1) both; }
+:root.vt-open::view-transition-old(catch-photo) { height: 100%; object-fit: contain; animation: vt-fade-out .12s ease-in both; }
+:root.vt-open::view-transition-new(catch-photo) { height: 100%; object-fit: cover; animation: vt-fade-in .14s .04s ease-out both; }
+:root.vt-open::view-transition-new(catch-sheet) { animation: vt-sheet-in .45s .22s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes catch-flip-open {
+  0% { transform: perspective(1000px) rotateY(0deg) scale(1); }
+  45% { transform: perspective(1000px) rotateY(520deg) scale(1.12); }
+  100% { transform: perspective(1000px) rotateY(720deg) scale(1); }
+}
+/* Closing: the photo flips back into its card, then the lake ripples. */
+:root.vt-close::view-transition-group(catch-photo) { animation-duration: .5s; animation-timing-function: cubic-bezier(.3, .7, .3, 1); }
+:root.vt-close::view-transition-image-pair(catch-photo) { animation: catch-flip-close .5s cubic-bezier(.3, .7, .3, 1) both; }
+:root.vt-close::view-transition-old(catch-photo) { height: 100%; object-fit: cover; animation: vt-fade-out .2s .28s ease-in both; }
+:root.vt-close::view-transition-new(catch-photo) { height: 100%; object-fit: contain; animation: vt-fade-in .2s .26s ease-out both; }
+:root.vt-close::view-transition-old(catch-sheet) { animation: vt-sheet-out .25s ease-in both; }
+@keyframes catch-flip-close {
+  0% { transform: perspective(1000px) rotateY(0deg) scale(1); }
+  50% { transform: perspective(1000px) rotateY(-200deg) scale(1.08); }
+  100% { transform: perspective(1000px) rotateY(-360deg) scale(1); }
+}
+@keyframes vt-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vt-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes vt-sheet-in { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: none; } }
+@keyframes vt-sheet-out { to { opacity: 0; transform: translateY(36px); } }
+.is-ripple .fx-ring { left: -40px; width: 80px; height: 26px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .bubbles, .mouth-bubble, .swimmer { display: none; }
