@@ -1184,7 +1184,7 @@
   // A catch is one card: the photo card is its front and the details are its back. Opening turns
   // it over once on its way to the middle, closing turns it back. It is a single transform on a
   // single curve, so the browser can run it without touching the page.
-  const TURN_MS = 950;
+  const TURN_MS = 850;
   const TURN_EASE = 'cubic-bezier(.4, .05, .38, 1)';
   const OPEN_POSE = 'translate(0px, 0px) perspective(1500px) rotate(0deg) rotateX(0deg) rotateY(180deg) scale(1, 1)';
   const flyer = $('#flyer'), flyerFront = $('#flyerFront'), scrim = $('#scrim');

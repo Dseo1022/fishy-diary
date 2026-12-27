@@ -10,7 +10,7 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 ## Feel
 - One movement at a time, on one curve from start to finish. An easing that restarts partway makes a visible surge.
 - A card turns over once (180 degrees) as a whole object. Never spin it more, and never animate only its photo.
-- Opening takes 950 ms on `cubic-bezier(.4, .05, .38, 1)`, closing about 15% less.
+- Opening takes 850 ms on `cubic-bezier(.4, .05, .38, 1)`, closing about 15% less. The owner chose this pace: 950 was slightly slow, and the old 700 with two spins was too aggressive.
 - Closing ends quietly. No splash, ripple or bounce. The splash belongs to logging a new catch.
 - Start on the tap. Use the small photo at once and swap in the sharp one after the card has settled.
 - Let people change their mind: Escape or a tap outside mid-turn sends the card back.
