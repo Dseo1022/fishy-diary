@@ -9,7 +9,8 @@ A pixel-art fishing diary set in a lake. The pixel feeling comes from the letter
 
 ## Catch cards
 - Smooth rounded corners: 16px in the gallery, 24px when open. The owner compared these with stepped pixel corners and chose smooth.
-- One thin blue edge. Gold is only for keyboard focus and personal bests.
+- A 2px edge. The edge and the card take their colors from the sky at catch time (`data-sky`: dawn, day, dusk, night), in the gallery and when open. The owner picked this over one color for every card. A catch with no time is lake blue.
+- Gold is only for keyboard focus, a just-logged catch and personal bests.
 - No tape, pins or other props holding a card up. The owner had the tape removed.
 - Photos run to the edges of the card. No frame inside a frame.
 - Details are plain rows, label then value. Don't put each fact in its own box.

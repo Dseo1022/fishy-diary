@@ -318,7 +318,7 @@
     const src = c.thumb || c.photo;
     return `
       <button class="card${isPB ? ' is-pb' : ''}" type="button" data-open="${esc(c.id)}"
-        style="--tilt:${tilt}deg; --i:${Math.min(i, 12)}">
+        data-sky="${phaseOf(c)}" style="--tilt:${tilt}deg; --i:${Math.min(i, 12)}">
         ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
         <span class="photo">${src ? `<img src="${esc(src)}" alt="" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : fishSvg('ph-fish')}</span>
         <span class="glare" aria-hidden="true"><i></i></span>
@@ -1022,6 +1022,8 @@
     return 'night';
   }
 
+  const phaseOf = c => c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : '';
+
   // "25 in" with the unit set smaller than the number
   const bigUnit = t => esc(t).replace(/ (\w+)$/, '<small>$1</small>');
 
@@ -1036,7 +1038,8 @@
     const rows = [['When', esc(fmtDate(c, true))], ['Where', esc(where) + map], ['Bait', esc(c.bait)], ['Weather', w ? w[2] : '']];
 
     // Under the photo, the card takes on the sky at the hour this fish was caught.
-    const phase = c.caughtAt ? skyPhase(new Date(c.caughtAt).getHours()) : null;
+    const phase = phaseOf(c);
+    flyer.dataset.sky = phase;
     detailBody.innerHTML = `
       <div class="detail-photo" style="aspect-ratio:${ratio || (c.photo ? 4 / 3 : 16 / 9)}">
         ${c.photo ? `<img src="${esc(c.thumb || c.photo)}" alt="Photo of ${esc(c.species)}" decoding="sync">` : fishSvg('')}

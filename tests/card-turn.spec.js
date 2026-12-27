@@ -62,3 +62,11 @@ test('a very wide photo still opens centred on the screen', async ({ page }) => 
   });
   expect(off).toBeLessThan(2);
 });
+
+test('a card keeps the color of its time of day when it opens', async ({ page }) => {
+  const night = page.locator('#gallery .card[data-sky="night"]').first();
+  await expect(cards(page).first()).toHaveAttribute('data-sky', 'dusk');
+  await night.click();
+  await expect(detail(page).getByText('Caught at night')).toBeVisible();
+  await expect(page.locator('#flyer')).toHaveAttribute('data-sky', 'night');
+});
