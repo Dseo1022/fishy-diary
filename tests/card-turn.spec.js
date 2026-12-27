@@ -114,3 +114,39 @@ test('phones skip drawing unseen cards without moving anything', async ({ page, 
     expect(Math.abs(await height() - start)).toBeLessThanOrEqual(1);
   }
 });
+
+test('the sun, moon and clouds are never cut off, at any hour or weather', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/index.html?demo');
+  await expect(cards(page)).toHaveCount(22);
+  await tapCard(cards(page).first());
+  await expect(detail(page)).toBeVisible();
+  const cut = await page.evaluate(() => {
+    const wash = document.querySelector('#detailBody .wash'), box = wash.getBoundingClientRect(), out = [];
+    for (const hour of ['dawn', 'day', 'dusk', 'night']) for (const sky of ['', 'partly', 'cloudy', 'windy', 'snowy']) {
+      wash.className = `wash wash-${hour}`;
+      wash.dataset.weather = sky;
+      for (const part of ['.orb', '.c1', '.c2']) {
+        const el = wash.querySelector(part), r = el.getBoundingClientRect();
+        if (r.width && (r.top < box.top || r.bottom > box.bottom || r.left < box.left || r.right > box.right)) out.push(`${hour} ${sky} ${part}`);
+      }
+    }
+    return out;
+  });
+  expect(cut).toEqual([]);
+});
+
+test('opening another card right after closing one keeps it open', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/index.html?demo');
+  await expect(cards(page)).toHaveCount(22);
+  // the browser reports a close a moment late, which used to shut the next card
+  await page.evaluate(() => {
+    const all = document.querySelectorAll('#gallery .card');
+    all[0].click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    all[1].click();
+  });
+  await page.waitForTimeout(300);
+  await expect(detail(page)).toBeVisible();
+});

@@ -1578,7 +1578,8 @@
   const still = e => { if (e.cancelable && !e.ctrlKey && !(e.touches?.length > 1) && !(detailBody.contains(e.target) && cardScrolls())) e.preventDefault(); };
   detailDialog.addEventListener('wheel', still, { passive: false });
   detailDialog.addEventListener('touchmove', still, { passive: false });
-  detailDialog.addEventListener('close', dropDetail); // the browser can force it shut
+  // The browser can force it shut. It says so a moment late, so by then the next card may already be open.
+  detailDialog.addEventListener('close', () => { if (!detailDialog.open) dropDetail(); });
   detailDialog.addEventListener('click', e => {
     if (e.target.closest('.flyer, .strip-btn')) return;
     // A tap on the neighbor peeking in goes to it; anywhere else closes.

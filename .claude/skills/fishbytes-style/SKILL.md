@@ -15,7 +15,7 @@ A pixel-art fishing diary set in a lake. The pixel feeling comes from the letter
 - Photos run to the edges of the card. No frame inside a frame.
 - Details are plain rows, label then value. Don't put each fact in its own box.
 - Hide a row that has no value. Missing length or weight shows an "Add length" or "Add weight" link.
-- The sky at catch time is a wash of color under the photo that fades into the card. Keep it, with clouds or rain from the logged weather.
+- The sky at catch time is a wash of color under the photo that fades into the card. Keep it, with clouds or rain from the logged weather. The sun and moon are always whole: low at dawn and dusk, high at midday, never tucked behind the photo. The owner reported a half-hidden sun as a bug.
 
 ## Type
 - Pixelify Sans for names, labels and buttons.
