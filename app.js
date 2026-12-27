@@ -317,17 +317,20 @@
     const tilt = ((h % 7) - 3) * 0.8;
     const src = c.thumb || c.photo;
     return `
+      <div class="raft" data-sky="${phaseOf(c)}">
+      <span class="halo" aria-hidden="true"></span><span class="edge" style="rotate:${tilt}deg" aria-hidden="true"><i></i></span>
       <button class="card${isPB ? ' is-pb' : ''}" type="button" data-open="${esc(c.id)}"
         data-sky="${phaseOf(c)}" style="--tilt:${tilt}deg; --i:${Math.min(i, 12)}">
         ${isPB ? `<span class="pb-sticker">${ico('trophy')}PB</span>` : ''}
         <span class="photo">${src ? `<img src="${esc(src)}" alt="" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : fishSvg('ph-fish')}</span>
-        <span class="glare" aria-hidden="true"><i></i></span>
+        <span class="glare" aria-hidden="true"><i></i>${isPB ? '<b class="foil"></b>' : ''}</span>
         <span class="caption">
           <span class="species">${esc(c.species)}</span>
           <span class="sizes">${sizeHTML(c)}</span>
           <span class="date">${esc(fmtDate(c))}</span>
         </span>
-      </button>`;
+      </button>
+      </div>`;
   }
 
   function renderGallery() {
@@ -353,6 +356,7 @@
       }
       return marker + cardHTML(c, i, pbIds.has(c.id));
     }).join('');
+    launchRafts();
     $('#catchCount').textContent = list.length;
 
     const bed = $('#lakebed');
@@ -1137,48 +1141,185 @@
     }
   });
 
-  // ---------- Card lean ----------
-  // On a mouse, a card eases toward the pointer like a collectible card and catches the light.
-  const lean = { el: null, base: 0, x: 0, y: 0, tx: 0, ty: 0, lift: 0, frame: 0 };
-  const tiltOf = el => parseFloat(el.style.getPropertyValue('--tilt')) || 0;
+  // ---------- Cards afloat ----------
+  // Cards ride a slow current: they bob and turn a little, each one just behind the last. At rest the
+  // browser runs that by itself as one animation on one layer per card. Under a mouse or a finger, or
+  // while the page scrolls, code takes the card over with springs and hands it back once it settles.
+  const TAU = Math.PI * 2;
+  const CURRENT = 19200; // ms for the whole path: three bobs and two turns
+  const BREATH = 3.6; // seconds for one breath under the mouse
+  const swell = t => {
+    const a = t / CURRENT * TAU, bob = Math.sin(a * 3);
+    return { my: -6 * bob, x: 3.6 * bob, y: 5.2 * Math.sin(a * 2 + 1) };
+  };
+  const poseCSS = p => `translate(${p.mx || 0}px, ${p.my}px) perspective(1500px) rotate(${p.turn || 0}deg) rotateX(${p.x}deg) rotateY(${p.y}deg) scale(${p.grow || 1})`;
+  const PATH = Array.from({ length: 49 }, (_, i) => ({ transform: poseCSS(swell(CURRENT * i / 48)) }));
 
-  function paintLean() {
-    const l = lean, hot = l.el.classList.contains('is-leaning');
-    l.x += (l.tx - l.x) * 0.13;
-    l.y += (l.ty - l.y) * 0.13;
-    l.lift += ((hot ? 1 : 0) - l.lift) * 0.13;
-    if (!hot && Math.abs(l.x) + Math.abs(l.y) + l.lift < 0.02) return dropLean();
-    l.el.style.rotate = `${l.base * (1 - l.lift)}deg`;
-    l.el.style.transform = `perspective(1500px) rotateX(${l.x}deg) rotateY(${l.y}deg) scale(${1 + 0.035 * l.lift})`;
-    l.el.querySelector('.glare i').style.transform = `translate(${l.y * 3.2}%, ${-l.x * 3.2}%)`;
-    l.frame = requestAnimationFrame(paintLean);
+  const now = () => document.timeline.currentTime || performance.now();
+  const tiltOf = el => parseFloat(el.style.getPropertyValue('--tilt')) || 0;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const SPRINGS = ['x', 'y', 'my', 'up'];
+  const pointer = { x: 0, y: 0, on: false };
+  let rafts = [], frame = 0, lastFrame = 0, stir = 1, frames = 0, late = 0;
+  const raftOf = el => rafts.find(r => r.card === el);
+
+  const nearby = new IntersectionObserver(list => {
+    for (const e of list) {
+      const r = rafts.find(q => q.el === e.target);
+      if (!r) continue;
+      r.near = e.isIntersecting;
+      if (r.near) drift(r); else rest(r);
+    }
+  }, { rootMargin: '150px 0px' });
+
+  function launchRafts() {
+    nearby.disconnect();
+    for (const r of rafts) r.anim?.cancel();
+    rafts = [...gallery.querySelectorAll('.raft')].map((el, i) => {
+      const card = el.querySelector('.card'), find = s => el.querySelector(s);
+      return {
+        el, card, tilt: tiltOf(card), start: i * 550 - CURRENT * 50, near: false, away: false, awake: false, hot: false, anim: null,
+        now: { x: 0, y: 0, my: 0, up: 0 }, speed: { x: 0, y: 0, my: 0, up: 0 }, to: { x: 0, y: 0, my: 0, up: 0 },
+        px: 0.5, py: 0.5, lightX: 0.5, lightY: 0.5, edge: 0, breath: 0,
+        img: find('.photo > *'), caption: find('.caption'), glare: find('.glare i'), halo: find('.halo'), spot: find('.edge i'),
+      };
+    });
+    if (!calm.matches) for (const r of rafts) nearby.observe(r.el);
   }
-  function dropLean() {
-    if (!lean.el) return;
-    cancelAnimationFrame(lean.frame);
-    lean.el.style.transform = lean.el.style.rotate = '';
-    lean.el.classList.remove('is-leaning');
-    Object.assign(lean, { el: null, x: 0, y: 0, tx: 0, ty: 0, lift: 0, frame: 0 });
+
+  // Hand the card to the browser.
+  function drift(r) {
+    if (r.anim || r.awake || r.away || !r.near || calm.matches) return;
+    r.anim = r.el.animate(PATH, { duration: CURRENT, iterations: Infinity });
+    r.anim.startTime = r.start;
+    r.el.style.transform = '';
   }
-  function leaveLean() {
-    if (!lean.el) return;
-    lean.el.classList.remove('is-leaning');
-    lean.tx = lean.ty = 0;
-    if (!lean.frame) lean.frame = requestAnimationFrame(paintLean);
+  function dropAnim(r) {
+    if (r.anim) r.anim.cancel();
+    r.anim = null;
   }
-  gallery.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || calm.matches || flight.state !== 'closed') return;
-    const card = e.target.closest('.card');
-    if (!card) return leaveLean();
-    if (card.matches('.is-landing, .is-rising')) return;
-    if (card !== lean.el) { dropLean(); lean.el = card; lean.base = tiltOf(card); }
-    const r = card.getBoundingClientRect();
-    lean.tx = (0.5 - (e.clientY - r.top) / r.height) * 13;
-    lean.ty = ((e.clientX - r.left) / r.width - 0.5) * 15;
-    card.classList.add('is-leaning');
-    if (!lean.frame) lean.frame = requestAnimationFrame(paintLean);
-  });
-  gallery.addEventListener('pointerleave', leaveLean);
+  // Clear everything code has set on a card.
+  function rest(r) {
+    dropAnim(r);
+    r.awake = r.hot = false;
+    r.edge = r.breath = 0;
+    for (const k of SPRINGS) r.now[k] = r.speed[k] = r.to[k] = 0;
+    r.card.classList.remove('is-leaning');
+    r.el.classList.remove('is-lit');
+    for (const n of [r.el, r.img, r.caption, r.glare, r.halo, r.spot]) if (n) n.style.transform = n.style.opacity = '';
+  }
+  function wake(r) {
+    if (r.away || !r.near) return;
+    r.awake = true;
+    if (!frame) { lastFrame = performance.now(); frame = requestAnimationFrame(steer); }
+  }
+
+  // The full pose right now: the current, plus whatever the springs add.
+  function poseOf(r) {
+    const s = swell(now() - r.start), n = r.now, up = clamp(n.up, 0, 1), calmer = 1 - 0.6 * up;
+    const air = (0.5 - 0.5 * Math.cos(r.breath)) * up * (0.55 + 0.45 * r.edge);
+    return { mx: 0, my: s.my * calmer + n.my, x: s.x * calmer + n.x, y: s.y * calmer + n.y, turn: -r.tilt * up, grow: 1 + 0.03 * n.up + 0.016 * air, air };
+  }
+
+  function steer(t) {
+    const gap = t - lastFrame, dt = clamp(gap / 1000, 0.001, 0.032);
+    lastFrame = t;
+    // If this device can't keep up while scrolling, stop stirring and leave the rest running.
+    if (stir) { frames++; if (gap > 34) late++; if (frames > 90) { if (late > 22) stir = 0; frames = late = 0; } }
+    let busy = false;
+    for (const r of rafts) {
+      if (!r.awake) continue;
+      let moving = r.hot;
+      for (const k of SPRINGS) {
+        const d = r.to[k] - r.now[k];
+        r.speed[k] += (d * 95 - r.speed[k] * 14) * dt;
+        r.now[k] += r.speed[k] * dt;
+        if (Math.abs(d) + Math.abs(r.speed[k]) > 0.02) moving = true;
+      }
+      const rim = r.hot ? (Math.max(Math.abs(r.px - 0.5), Math.abs(r.py - 0.5)) * 2) ** 2 : 0;
+      r.edge += (rim - r.edge) * (1 - Math.exp(-7 * dt));
+      if (!moving && r.edge < 0.01) { rest(r); drift(r); continue; }
+      busy = true;
+      const p = poseOf(r);
+      r.el.style.transform = poseCSS(p);
+      dropAnim(r);
+      if (r.hot || r.now.up > 0.01) light(r, p, dt);
+    }
+    frame = busy ? requestAnimationFrame(steer) : 0;
+  }
+
+  // Under the pointer the photo sits a little deeper than the text, and the edge catches the light.
+  function light(r, p, dt) {
+    const up = clamp(r.now.up, 0, 1), sx = r.now.y * 0.75, sy = -r.now.x * 0.75;
+    r.breath += dt * TAU / BREATH;
+    r.lightX += (r.px - r.lightX) * (1 - Math.exp(-14 * dt));
+    r.lightY += (r.py - r.lightY) * (1 - Math.exp(-14 * dt));
+    r.el.classList.add('is-lit');
+    if (r.img) r.img.style.transform = `translate(${-sx}px, ${-sy}px) scale(${1 + 0.085 * up + 0.022 * p.air})`;
+    r.caption.style.transform = `translate(${sx * 0.35}px, ${sy * 0.35}px)`;
+    r.glare.style.transform = `translate(${(r.lightX - 0.5) * 48}%, ${(r.lightY - 0.5) * 42}%)`;
+    const at = `translate(${r.lightX * r.w}px, ${r.lightY * r.h}px)`, shine = up * r.edge;
+    r.halo.style.transform = r.spot.style.transform = at;
+    r.halo.style.opacity = shine * (0.4 + 0.16 * p.air);
+    r.spot.style.opacity = shine;
+  }
+
+  // Compare the pointer with where cards rest. Measuring a tilted card would feed its own movement
+  // back in and make it shiver at the edges.
+  function sense() {
+    const open = pointer.on && !calm.matches && flight.state === 'closed';
+    let origin = null;
+    for (const r of rafts) {
+      if (!r.near) continue;
+      let hot = false;
+      if (open && !r.card.matches('.is-landing, .is-rising')) {
+        origin = origin || r.el.offsetParent.getBoundingClientRect();
+        const w = r.el.offsetWidth, h = r.el.offsetHeight;
+        const x = pointer.x - origin.left - r.el.offsetLeft, y = pointer.y - origin.top - r.el.offsetTop;
+        hot = x > -7 && x < w + 7 && y > -7 && y < h + 7;
+        if (hot) { r.w = w; r.h = h; r.px = clamp(x / w, 0, 1); r.py = clamp(y / h, 0, 1); }
+      }
+      if (hot && !r.hot && r.now.up < 0.05) { r.lightX = r.px; r.lightY = r.py; r.breath = 0; }
+      if (hot !== r.hot) { r.hot = hot; r.card.classList.toggle('is-leaning', hot); wake(r); }
+      r.to.x = hot ? (0.5 - r.py) * 14 : 0;
+      r.to.y = hot ? (r.px - 0.5) * 14 : 0;
+      r.to.up = hot ? 1 : 0;
+    }
+  }
+  const pointAt = e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = true; sense(); };
+  const pointAway = () => { if (pointer.on) { pointer.on = false; sense(); } };
+  // A mouse hovers. A finger counts while it rests on a card, until it scrolls or lifts.
+  gallery.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') pointAt(e); });
+  gallery.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || pointer.on) pointAt(e); }, { passive: true });
+  gallery.addEventListener('pointerleave', pointAway);
+  gallery.addEventListener('pointercancel', pointAway);
+  addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') setTimeout(pointAway, 60); });
+
+  // Scrolling stirs the water: cards tip back, trail a little, then settle.
+  let lastScroll = scrollY;
+  addEventListener('scroll', () => {
+    const dy = scrollY - lastScroll;
+    lastScroll = scrollY;
+    if (pointer.on) sense();
+    if (!stir || calm.matches || flight.state !== 'closed' || Math.abs(dy) > innerHeight) return;
+    for (const r of rafts) {
+      if (!r.near) continue;
+      r.speed.x = clamp(r.speed.x - dy * 2.2, -78, 78);
+      r.speed.my = clamp(r.speed.my + dy * 1.9, -78, 78);
+      wake(r);
+    }
+  }, { passive: true });
+
+  // Now and then one personal best on screen catches the light by itself.
+  setInterval(() => {
+    if (document.hidden || calm.matches || flight.state !== 'closed') return;
+    const shiny = rafts.filter(r => r.near && !r.awake && r.card.classList.contains('is-pb') && onScreen(r.card));
+    const foil = shiny.length && shiny[Math.floor(Math.random() * shiny.length)].card.querySelector('.foil');
+    if (!foil) return;
+    foil.classList.add('is-on');
+    foil.animate({ transform: ['translateX(-110%)', 'translateX(110%)'] }, { duration: 2000, easing: 'ease-in-out' }).onfinish = () => foil.classList.remove('is-on');
+  }, 5000);
+  calm.addEventListener('change', () => { rafts.forEach(rest); launchRafts(); });
 
   // ---------- The turn ----------
   // A catch is one card: the photo card is its front and the details are its back. Opening turns
@@ -1188,7 +1329,7 @@
   const TURN_EASE = 'cubic-bezier(.4, .05, .38, 1)';
   const OPEN_POSE = 'translate(0px, 0px) perspective(1500px) rotate(0deg) rotateX(0deg) rotateY(180deg) scale(1, 1)';
   const flyer = $('#flyer'), flyerFront = $('#flyerFront'), scrim = $('#scrim');
-  const flight = { state: 'closed', el: null, turn: null, fade: null };
+  const flight = { state: 'closed', el: null, turn: null, fade: null, raft: null, at: 0, springs: null, back: false };
 
   // What flies: a whole gallery card, or the photo of a Stats row.
   const partOf = el => el.classList.contains('card') ? el : el.querySelector('.thumb, .rosette');
@@ -1199,7 +1340,7 @@
   }
 
   // The pose that lays the open card exactly over its place in the page.
-  function poseAt(el, { x = 0, y = 0, tilt = 0, grow = 1 } = {}) {
+  function poseAt(el, { x = 0, y = 0, mx = 0, my = 0, tilt = 0, grow = 1 } = {}) {
     const a = el.getBoundingClientRect(), b = flyer.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight;
     const dx = a.left + a.width / 2 - b.left - b.width / 2;
@@ -1207,7 +1348,7 @@
     flyerFront.style.width = w + 'px';
     flyerFront.style.height = h + 'px';
     flyerFront.style.transform = `scale(${b.width / w}, ${b.height / h})`;
-    return `translate(${dx}px, ${dy}px) perspective(1500px) rotate(${tilt}deg) rotateX(${x}deg) rotateY(${y}deg) scale(${w / b.width * grow}, ${h / b.height * grow})`;
+    return `translate(${dx + mx}px, ${dy + my}px) perspective(1500px) rotate(${tilt}deg) rotateX(${x}deg) rotateY(${y}deg) scale(${w / b.width * grow}, ${h / b.height * grow})`;
   }
 
   function fillFront(el) {
@@ -1237,12 +1378,23 @@
     const c = catches.find(x => x.id === id);
     if (!c || flight.state !== 'closed') return;
     const el = partOf(src), img = el.querySelector('img');
-    const held = lean.el === el ? { x: lean.x, y: lean.y, tilt: lean.base * (1 - lean.lift), grow: 1 + 0.035 * lean.lift } : { tilt: el === src ? tiltOf(el) : 0 };
-    dropLean();
+    // The card leaves in exactly the pose it has now, and its place in the current waits for it.
+    const raft = raftOf(el);
+    let held = { tilt: el === src ? tiltOf(el) : 0 };
+    if (raft) {
+      const p = poseOf(raft);
+      held = { ...p, tilt: raft.tilt + p.turn };
+      flight.at = now() - raft.start;
+      flight.springs = { ...raft.now };
+    }
+    flight.raft = raft;
+    flight.back = false;
     flight.el = el;
     flight.state = 'opening';
     fillDetail(c, img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0);
     fillFront(el);
+    pointer.on = false;
+    if (raft) { raft.away = true; rest(raft); }
     // Keep the scrollbar's space while the page is locked, so nothing shifts sideways.
     const html = document.documentElement;
     if (innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable';
@@ -1259,6 +1411,7 @@
     flight.state = 'open';
     scrim.style.opacity = 0.72;
     flyer.classList.add('is-flat');
+    flyerFront.querySelectorAll('[style]').forEach(n => { n.style.transform = ''; }); // at rest for the way back
     if (flight.turn) { flight.turn.cancel(); flight.fade.cancel(); }
     const c = catches.find(x => x.id === detailBody.dataset.id);
     const small = detailBody.querySelector('.detail-photo img');
@@ -1272,6 +1425,7 @@
   function closeDetail() {
     if (flight.state === 'opening') { // changed their mind mid-turn: go back the same way
       flight.state = 'closing';
+      flight.back = true;
       flight.turn.reverse();
       flight.fade.reverse();
       return;
@@ -1281,7 +1435,7 @@
     flight.state = 'closing';
     if (onScreen(flight.el)) {
       const tilt = flight.el.classList.contains('card') ? tiltOf(flight.el) : 0;
-      turnCard(OPEN_POSE, poseAt(flight.el, { tilt }), TURN_MS * 0.85, [0.72, 0]);
+      turnCard(OPEN_POSE, poseAt(flight.el, { ...(flight.raft ? swell(flight.at) : {}), tilt }), TURN_MS * 0.85, [0.72, 0]);
     } else { // its place in the page is out of sight, so just fade
       flight.turn = detailDialog.animate({ opacity: [1, 0] }, { duration: 200, fill: 'both' });
       flight.fade = scrim.animate({ opacity: [0.72, 0] }, { duration: 200, fill: 'both' });
@@ -1294,9 +1448,15 @@
     if (flight.state === 'closed') return;
     flight.state = 'closed';
     if (flight.el) flight.el.classList.remove('is-out');
+    const r = flight.raft;
+    if (r) { // back into the current where it left off
+      r.away = false;
+      r.start = now() - flight.at;
+      if (flight.back && r.near) { Object.assign(r.now, flight.springs); r.el.style.transform = poseCSS(poseOf(r)); wake(r); } else drift(r);
+    }
     detailDialog.close();
     if (flight.turn) { flight.turn.onfinish = null; flight.turn.cancel(); flight.fade.cancel(); }
-    flight.el = flight.turn = flight.fade = null;
+    flight.el = flight.turn = flight.fade = flight.raft = null;
     scrim.style.opacity = '';
     flyerFront.replaceChildren();
     document.documentElement.style.scrollbarGutter = '';

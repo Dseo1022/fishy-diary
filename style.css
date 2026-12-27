@@ -282,10 +282,24 @@ svg { shape-rendering: crispEdges; }
   width: 100%;
   padding: 0 0 12px;
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   rotate: var(--tilt);
   animation: pop-in .4s cubic-bezier(.3, 1.4, .6, 1) backwards;
   animation-delay: calc(var(--i) * 45ms);
 }
+/* What floats: the card and the light around it move together, as one layer. */
+.raft { position: relative; display: grid; }
+.raft:has(> .is-leaning) { z-index: 2; }
+.raft:has(> .is-rising) { z-index: 3; }
+.halo, .edge { display: none; position: absolute; pointer-events: none; }
+.is-lit > .halo, .is-lit > .edge { display: block; }
+.halo { left: 0; top: 0; width: 260px; height: 260px; margin: -130px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, var(--edge, #3f86c4), transparent); }
+/* the card's own 2px edge, redrawn behind it so a bright spot can travel along it */
+.edge { inset: -2px; border-radius: 18px; overflow: hidden; background: var(--edge, #3f86c4); }
+.edge i { position: absolute; left: 0; top: 0; width: 200px; height: 200px; margin: -100px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, #fff 20%, rgba(255, 255, 255, .5) 55%, transparent); }
+.is-lit > .card:not(:focus-visible, .is-fresh) { --bd: transparent; }
 .card:focus-visible { --bd: var(--gold); outline: none; }
 @keyframes pop-in { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }
 .card .photo {
@@ -1058,9 +1072,11 @@ dialog.editor { width: min(720px, calc(100% - 40px)); }
 /* ---------- Card lean ---------- */
 .card.is-leaning { z-index: 2; }
 .glare { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-.glare i { position: absolute; inset: -60%; opacity: 0; transition: opacity .35s; background: radial-gradient(closest-side, rgba(255, 255, 255, .3), transparent 62%); }
+.glare i { position: absolute; inset: -60%; opacity: 0; transition: opacity .35s; background: radial-gradient(closest-side, rgba(255, 255, 255, .17), transparent 62%); }
 .card.is-pb .glare i { background: linear-gradient(115deg, transparent 36%, rgba(255, 122, 200, .38) 43%, rgba(255, 226, 122, .42) 48%, rgba(122, 255, 210, .38) 53%, rgba(122, 180, 255, .38) 58%, transparent 65%); }
 .card.is-leaning .glare i { opacity: 1; }
+.foil { display: none; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, rgba(255, 122, 200, .3) 40%, rgba(255, 226, 122, .36) 48%, rgba(122, 255, 210, .3) 56%, transparent 72%); }
+.foil.is-on { display: block; }
 
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {

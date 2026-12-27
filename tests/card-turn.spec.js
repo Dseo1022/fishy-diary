@@ -1,4 +1,4 @@
-const { test, expect, cards } = require('./helpers');
+const { test, expect, cards, tapCard } = require('./helpers');
 
 const detail = page => page.locator('#detailDialog');
 const leftovers = page => page.evaluate(() =>
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a card turns over to its details and back into its place', async ({ page }) => {
   const card = cards(page).first();
-  await card.click();
+  await tapCard(card);
   await expect(detail(page).getByRole('heading', { name: 'Largemouth Bass' })).toBeVisible();
   await expect(detail(page).getByText('Caught at dusk')).toBeVisible();
   await expect(page.locator('#flyer')).toHaveClass(/is-flat/);
@@ -24,7 +24,7 @@ test('a card turns over to its details and back into its place', async ({ page }
 });
 
 test('pressing Escape halfway through the turn sends the card back', async ({ page }) => {
-  await cards(page).first().click();
+  await tapCard(cards(page).first());
   // mid-turn: the card is in the air, and the lake behind it keeps moving
   const mid = await page.evaluate(() => ({
     turning: document.querySelector('#flyer').getAnimations().length,
@@ -35,7 +35,7 @@ test('pressing Escape halfway through the turn sends the card back', async ({ pa
   await expect(detail(page)).toBeHidden();
   expect(await leftovers(page)).toBe(0);
 
-  await cards(page).nth(1).click();
+  await tapCard(cards(page).nth(1));
   await expect(detail(page).getByRole('heading', { name: 'Bluegill' })).toBeVisible();
 });
 
@@ -51,7 +51,7 @@ test('a catch opens from Stats too, and tapping outside closes it', async ({ pag
 
 test('with reduced motion the card opens and closes at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await cards(page).first().click();
+  await tapCard(cards(page).first());
   await expect(detail(page).getByRole('button', { name: 'Edit' })).toBeVisible();
   expect(await page.locator('#flyer').evaluate(f => f.getAnimations().length)).toBe(0);
   await page.keyboard.press('Escape');
@@ -59,7 +59,7 @@ test('with reduced motion the card opens and closes at once', async ({ page }) =
 });
 
 test('a very wide photo still opens centred on the screen', async ({ page }) => {
-  await cards(page).filter({ hasText: 'Pickerel' }).first().click();
+  await tapCard(cards(page).filter({ hasText: 'Pickerel' }).first());
   await expect(page.locator('#flyer')).toHaveClass(/is-flat/);
   const off = await page.locator('#flyer').evaluate(f => {
     const r = f.getBoundingClientRect();
@@ -71,7 +71,7 @@ test('a very wide photo still opens centred on the screen', async ({ page }) => 
 test('a card keeps the color of its time of day when it opens', async ({ page }) => {
   const night = page.locator('#gallery .card[data-sky="night"]').first();
   await expect(cards(page).first()).toHaveAttribute('data-sky', 'dusk');
-  await night.click();
+  await tapCard(night);
   await expect(detail(page).getByText('Caught at night')).toBeVisible();
   await expect(page.locator('#flyer')).toHaveAttribute('data-sky', 'night');
 });
