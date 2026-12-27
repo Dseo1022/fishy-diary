@@ -1062,25 +1062,24 @@
   // "25 in" with the unit set smaller than the number
   const bigUnit = t => esc(t).replace(/ (\w+)$/, '<small>$1</small>');
 
-  // Fills the back of the card. `ratio` is the photo's shape, so the card has its final size before it turns.
-  function fillDetail(c, ratio) {
+  // The back of a card. `ratio` is the photo's shape, so the card has its final size before it moves.
+  function detailHTML(c, ratio) {
     const best = personalBests().get(keyOf(c.species));
     const isPB = best && best.id === c.id;
     const w = WEATHER.find(x => x[0] === c.weather);
     const coords = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
     const where = c.location && !COORD_RE.test(c.location) ? c.location : coords ? 'Pinned spot' : c.location;
     const map = coords ? ` <a href="${esc(mapUrl(coords))}" target="_blank" rel="noopener">Open map</a>` : '';
-    const rows = [['When', esc(fmtDate(c, true))], ['Where', esc(where) + map], ['Bait', esc(c.bait)], ['Weather', w ? w[2] : '']];
+    const rows = [['When', esc(fmtDate(c, true)).replace(/\s(?=[AP]M$)/, '&nbsp;')], ['Where', esc(where) + map], ['Bait', esc(c.bait)], ['Weather', w ? w[2] : '']];
 
     // Under the photo, the card takes on the sky at the hour this fish was caught.
     const phase = phaseOf(c);
-    flyer.dataset.sky = phase;
-    detailBody.innerHTML = `
+    return `
       <div class="detail-photo" style="aspect-ratio:${ratio || (c.photo ? 4 / 3 : 16 / 9)}">
         ${c.photo ? `<img src="${esc(c.thumb || c.photo)}" alt="Photo of ${esc(c.species)}" decoding="sync">` : fishSvg('')}
       </div>
       <div class="wash${phase ? ` wash-${phase}` : ''}" data-weather="${esc(c.weather || '')}">
-        ${phase ? '<span class="wash-art" aria-hidden="true"><span class="orb"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="rain"></span></span>' : ''}
+        ${phase ? '<span class="wash-art" aria-hidden="true"><i class="stars"></i><i class="glow"></i><span class="orb"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="rain"></span></span>' : ''}
         <h2>${esc(c.species)}</h2>
         ${phase ? `<p>${SKY_TITLES[phase]}</p>` : ''}
       </div>
@@ -1095,6 +1094,10 @@
         <button type="button" data-edit>Edit</button>
         <button type="button" data-delete>Delete</button>
       </div>`;
+  }
+  function fillDetail(c, ratio) {
+    flyer.dataset.sky = phaseOf(c);
+    detailBody.innerHTML = detailHTML(c, ratio);
     detailBody.dataset.id = c.id;
     detailBody.scrollTop = 0;
   }
@@ -1404,6 +1407,30 @@
     flight.turn.onfinish = () => flight.state === 'opening' ? settle() : dropDetail();
   }
 
+  // The open card's place in the page stays empty, and its spot in the current waits for it.
+  function leaveFrom(el) {
+    const raft = raftOf(el);
+    flight.el = el;
+    flight.raft = raft;
+    flight.back = false;
+    if (raft) {
+      flight.at = now() - raft.start;
+      flight.springs = { ...raft.now };
+    }
+    fillFront(el);
+    if (raft) { raft.away = true; rest(raft); }
+    if (!calm.matches) el.classList.add('is-out');
+  }
+  // Put the card back in its place, afloat where it left off.
+  function settleBack() {
+    if (flight.el) flight.el.classList.remove('is-out');
+    const r = flight.raft;
+    if (!r) return;
+    r.away = false;
+    r.start = now() - flight.at;
+    if (flight.back && r.near) { Object.assign(r.now, flight.springs); r.el.style.transform = poseCSS(poseOf(r)); wake(r); } else drift(r);
+  }
+
   function openDetail(id, src) {
     const c = catches.find(x => x.id === id);
     if (!c || flight.state !== 'closed') return;
@@ -1414,17 +1441,12 @@
     if (raft) {
       const p = poseOf(raft);
       held = { ...p, tilt: raft.tilt + p.turn };
-      flight.at = now() - raft.start;
-      flight.springs = { ...raft.now };
     }
-    flight.raft = raft;
-    flight.back = false;
-    flight.el = el;
     flight.state = 'opening';
     fillDetail(c, img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0);
-    fillFront(el);
     pointer.on = false;
-    if (raft) { raft.away = true; rest(raft); }
+    leaveFrom(el);
+    el.classList.remove('is-out'); // until the flying card covers it
     // Keep the scrollbar's space while the page is locked, so nothing shifts sideways.
     const html = document.documentElement;
     if (innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable';
@@ -1443,13 +1465,19 @@
     flyer.classList.add('is-flat');
     flyerFront.querySelectorAll('[style]').forEach(n => { n.style.transform = ''; }); // at rest for the way back
     if (flight.turn) { flight.turn.cancel(); flight.fade.cancel(); }
+    openStrip();
+    sharpen();
+  }
+  function sharpen() {
     const c = catches.find(x => x.id === detailBody.dataset.id);
     const small = detailBody.querySelector('.detail-photo img');
-    if (!c || !small || !c.thumb || !c.photo) return;
+    if (!c || !small || small.dataset.sharp || !c.thumb || !c.photo) return;
     const full = new Image();
     full.alt = small.alt;
+    full.dataset.sharp = '1';
     full.src = c.photo;
-    full.decode().then(() => small.replaceWith(full), () => {});
+    // Not while the strip is moving; it asks again when it lands.
+    full.decode().then(() => { if (!strip.slide && !strip.drag) small.replaceWith(full); }, () => {});
   }
 
   function closeDetail() {
@@ -1460,12 +1488,22 @@
       flight.fade.reverse();
       return;
     }
-    if (flight.state !== 'open') return;
+    if (flight.state !== 'open' || strip.drag) return;
+    if (strip.slide) { strip.closing = true; return; } // let the strip land first
+    if (strip.moved) {
+      scrollTo({ top: scrollY, behavior: 'instant' });
+      const r = flight.el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) flight.el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
     if (calm.matches) return dropDetail();
+    const afloat = floatNow();
+    holdSky();
+    closeStrip();
     flight.state = 'closing';
     if (onScreen(flight.el)) {
       const tilt = flight.el.classList.contains('card') ? tiltOf(flight.el) : 0;
-      turnCard(OPEN_POSE, poseAt(flight.el, { ...(flight.raft ? swell(flight.at) : {}), tilt }), TURN_MS * 0.85, [0.72, 0]);
+      const from = `translate(0px, ${afloat.my}px) perspective(1500px) rotate(0deg) rotateX(${afloat.x}deg) rotateY(${180 + afloat.y}deg) scale(1, 1)`;
+      turnCard(from, poseAt(flight.el, { ...(flight.raft ? swell(flight.at) : {}), tilt }), TURN_MS * 0.85, [0.72, 0]);
     } else { // its place in the page is out of sight, so just fade
       flight.turn = detailDialog.animate({ opacity: [1, 0] }, { duration: 200, fill: 'both' });
       flight.fade = scrim.animate({ opacity: [0.72, 0] }, { duration: 200, fill: 'both' });
@@ -1476,15 +1514,13 @@
   // Close at once and put everything back.
   function dropDetail() {
     if (flight.state === 'closed') return;
+    const home = strip.moved && flight.el ? flight.el.closest('[data-open]') : null;
     flight.state = 'closed';
-    if (flight.el) flight.el.classList.remove('is-out');
-    const r = flight.raft;
-    if (r) { // back into the current where it left off
-      r.away = false;
-      r.start = now() - flight.at;
-      if (flight.back && r.near) { Object.assign(r.now, flight.springs); r.el.style.transform = poseCSS(poseOf(r)); wake(r); } else drift(r);
-    }
+    settleBack();
+    clearStrip();
+    strip.moved = false;
     detailDialog.close();
+    if (home) home.focus({ preventScroll: true });
     if (flight.turn) { flight.turn.onfinish = null; flight.turn.cancel(); flight.fade.cancel(); }
     flight.el = flight.turn = flight.fade = flight.raft = null;
     scrim.style.opacity = '';
@@ -1493,7 +1529,304 @@
   }
   detailDialog.addEventListener('cancel', e => { e.preventDefault(); closeDetail(); });
   detailDialog.addEventListener('close', dropDetail); // the browser can force it shut
-  detailDialog.addEventListener('click', e => { if (!e.target.closest('.flyer')) closeDetail(); });
+  detailDialog.addEventListener('click', e => {
+    if (e.target.closest('.flyer, .strip-btn')) return;
+    // A tap on the neighbor peeking in goes to it; anywhere else closes.
+    for (const dir of [-1, 1]) {
+      const r = sides[dir].getBoundingClientRect();
+      if (detailDialog.classList.contains('has-strip') && r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return go(dir);
+    }
+    closeDetail();
+  });
+
+  // ---------- The strip ----------
+  // An open card has its neighbors beside it, in the order you came from. A swipe, an arrow key or an
+  // arrow button slides all three along together: one movement on one curve, tipping a little as if
+  // the water pushed them. When it lands, the cards trade places and the strip is centred again.
+  const pageNow = $('#pageNow'), prevBtn = $('#prevCatch'), nextBtn = $('#nextCatch');
+  const sides = { [-1]: $('#pagePrev'), 1: $('#pageNext') };
+  const strip = { order: [], index: -1, step: 0, at: 0, slide: null, drag: null, moved: false, closing: false, float: null, floatFrom: 0, shine: 0 };
+  const SLIDE_MS = 560;
+
+  // Where a card sits when it is `d` places from the middle. It leans a little on the way and is upright
+  // at either end. Phones only: leaning three open cards made slides on large screens a third slower.
+  function placeAt(d) {
+    const far = Math.min(1, Math.abs(d)), lean = innerWidth < 720 ? `rotate(${1.6 * Math.sin(Math.PI * clamp(d, -1, 1))}deg) ` : '';
+    return {
+      card: { transform: `translate(${d * strip.step}px, ${far * 9}px) ${lean}scale(${1 - 0.03 * far})` },
+      veil: { opacity: 0.55 * far },
+    };
+  }
+  const veilOf = page => page.querySelector('.veil');
+  // Slide the three cards, each with the shade that lies over it, through these places.
+  function runStrip(stops, timing) {
+    const runs = [];
+    eachPage((page, i) => {
+      const places = stops.map(d => placeAt(i + d));
+      runs.push(page.animate(places.map(p => p.card), { ...timing, fill: 'both' }));
+      runs.push(veilOf(page).animate(places.map(p => p.veil), { ...timing, fill: 'both' }));
+    });
+    return runs;
+  }
+  const eachPage = fn => { fn(sides[-1], -1); fn(pageNow, 0); fn(sides[1], 1); };
+  function placeStrip(d) {
+    strip.at = d;
+    eachPage((page, i) => {
+      const p = placeAt(i + d);
+      page.style.transform = p.card.transform;
+      veilOf(page).style.opacity = p.veil.opacity;
+    });
+    if (!d) pageNow.style.transform = '';
+  }
+
+  // Only the middle card's sky moves. When it steps aside its clouds stay where they are, and carry on
+  // from there if it comes back.
+  function holdSky() {
+    for (const el of detailBody.querySelectorAll('.cloud, .glow')) {
+      const a = el.getAnimations()[0];
+      if (!a) continue;
+      const { transform, opacity } = getComputedStyle(el);
+      el.style.animationDelay = `${a.effect.getTiming().delay - a.currentTime}ms`;
+      el.style.transform = transform;
+      el.style.opacity = opacity;
+    }
+  }
+
+  function fillSide(dir) {
+    const page = sides[dir], card = page.firstElementChild, body = page.querySelector('.catch-scroll');
+    const src = strip.order[strip.index + dir];
+    const c = src && catches.find(x => x.id === src.dataset.open);
+    page.hidden = !c;
+    if (!c) { body.replaceChildren(); return; }
+    const img = partOf(src).querySelector('img');
+    card.dataset.sky = phaseOf(c);
+    body.innerHTML = detailHTML(c, img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0);
+    const pic = body.querySelector('.detail-photo img');
+    if (pic && !(img && img.naturalWidth)) {
+      pic.addEventListener('load', () => { pic.parentNode.style.aspectRatio = pic.naturalWidth / pic.naturalHeight; }, { once: true });
+    }
+  }
+
+  const stepWidth = () => pageNow.offsetWidth + (innerWidth < 720 ? 6 : 84);
+  addEventListener('resize', () => {
+    if (!detailDialog.classList.contains('has-strip')) return;
+    strip.step = stepWidth();
+    if (!strip.slide && !strip.drag) placeStrip(0);
+  });
+  function openStrip() {
+    const list = gallery.contains(flight.el) ? '#gallery .card' : '#statsBody .pb-item';
+    strip.order = $$(list);
+    strip.index = strip.order.findIndex(el => el.dataset.open === detailBody.dataset.id);
+    strip.moved = strip.closing = false;
+    strip.step = stepWidth();
+    fillSide(-1);
+    fillSide(1);
+    placeStrip(0);
+    markEnds();
+    detailDialog.classList.add('has-strip');
+    liven();
+  }
+  function closeStrip() {
+    quiet();
+    detailDialog.classList.remove('has-strip');
+  }
+  function clearStrip() {
+    strip.slide?.runs.forEach(a => { a.onfinish = null; a.cancel(); });
+    strip.slide = strip.drag = null;
+    closeStrip();
+    placeStrip(0);
+    for (const dir of [-1, 1]) sides[dir].querySelector('.catch-scroll').replaceChildren();
+    $('#stripSay').textContent = '';
+  }
+  function markEnds() {
+    prevBtn.setAttribute('aria-disabled', strip.index <= 0);
+    nextBtn.setAttribute('aria-disabled', strip.index < 0 || strip.index >= strip.order.length - 1);
+  }
+  const hasNeighbor = dir => strip.index >= 0 && !!strip.order[strip.index + dir];
+
+  // How far along the strip is this instant, even halfway through a slide.
+  function stripNow() {
+    const s = strip.slide;
+    return s ? s.from + (s.to - s.from) * (s.runs[0].effect.getComputedTiming().progress ?? 1) : strip.at;
+  }
+
+  function slideTo(dir, ms, easing) {
+    const from = strip.at, to = -dir;
+    if (calm.matches) { placeStrip(0); if (dir) { trade(dir); sharpen(); } return; }
+    easeFloat(ms);
+    const stops = Array.from({ length: 9 }, (_, i) => from + (to - from) * i / 8);
+    const runs = runStrip(stops, { duration: ms, easing });
+    strip.slide = { dir, from, to, runs };
+    runs[0].onfinish = land;
+    if (dir) followBehind(strip.order[strip.index + dir]);
+  }
+  function land() {
+    const s = strip.slide;
+    if (!s) return;
+    strip.slide = null;
+    s.runs[0].onfinish = null;
+    placeStrip(0);
+    if (s.dir) trade(s.dir);
+    s.runs.forEach(a => a.cancel());
+    if (strip.closing) { strip.closing = false; closeDetail(); return; }
+    liven();
+    sharpen();
+  }
+  // Catch a slide in the air: finish its trade, and carry on from exactly where the cards are.
+  function interrupt() {
+    const s = strip.slide;
+    if (!s) return;
+    const d = stripNow() + s.dir;
+    strip.slide = null;
+    s.runs[0].onfinish = null;
+    if (s.dir) trade(s.dir);
+    placeStrip(d);
+    s.runs.forEach(a => a.cancel());
+  }
+
+  // The neighbor becomes the open card, the open card becomes a neighbor, and a new one joins the end.
+  function trade(dir) {
+    const inn = sides[dir], out = sides[-dir];
+    const innBody = inn.querySelector('.catch-scroll'), outBody = out.querySelector('.catch-scroll');
+    holdSky();
+    const leaving = [...detailBody.childNodes], arriving = [...innBody.childNodes], scrolled = detailBody.scrollTop;
+    out.hidden = false;
+    outBody.replaceChildren(...leaving);
+    outBody.scrollTop = scrolled;
+    out.firstElementChild.dataset.sky = flyer.dataset.sky;
+    flyer.dataset.sky = inn.firstElementChild.dataset.sky;
+    detailBody.replaceChildren(...arriving);
+    detailBody.scrollTop = 0;
+    strip.index += dir;
+    strip.moved = true;
+    const src = strip.order[strip.index];
+    detailBody.dataset.id = src.dataset.open;
+    fillSide(dir);
+    markEnds();
+    settleBack();
+    leaveFrom(partOf(src));
+    $('#stripSay').textContent = `${detailBody.querySelector('h2').textContent}, ${strip.index + 1} of ${strip.order.length}`;
+  }
+
+  // The gallery follows along behind, so closing always lands on the catch you ended on.
+  function followBehind(src) {
+    const r = partOf(src).getBoundingClientRect();
+    if (r.top > 70 && r.bottom < innerHeight - 110) return;
+    scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: calm.matches ? 'instant' : 'smooth' });
+  }
+
+  function go(dir) {
+    if (flight.state !== 'open' || strip.drag || strip.closing) return;
+    interrupt();
+    if (hasNeighbor(dir)) return slideTo(dir, SLIDE_MS, TURN_EASE);
+    // First or last catch: give a little, then ease back.
+    if (calm.matches) return;
+    if (strip.at) return slideTo(0, 420, SETTLE_EASE);
+    easeFloat(420);
+    const runs = runStrip([0, -dir * 0.07, 0], { duration: 420, easing: 'ease-in-out' });
+    strip.slide = { dir: 0, from: 0, to: 0, runs };
+    runs[0].onfinish = land;
+  }
+  prevBtn.addEventListener('click', () => go(-1));
+  nextBtn.addEventListener('click', () => go(1));
+  detailDialog.addEventListener('keydown', e => {
+    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!(e.repeat && strip.slide)) go(dir);
+  });
+
+  // Swiping. The browser keeps up-and-down for scrolling the card; sideways is ours.
+  const SETTLE_EASE = 'cubic-bezier(.22, .75, .3, 1)';
+  let swipe = null, swiped = 0;
+  detailDialog.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || !e.isPrimary || flight.state !== 'open' || strip.closing) return;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, time: e.timeStamp, speed: 0 };
+  });
+  detailDialog.addEventListener('pointermove', e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    if (!strip.drag) {
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      if (flight.state !== 'open' || strip.closing) { swipe = null; return; }
+      interrupt();
+      easeFloat(260);
+      strip.drag = { x: e.clientX, from: strip.at, queued: false };
+      detailDialog.setPointerCapture(e.pointerId);
+    }
+    const dt = e.timeStamp - swipe.time;
+    if (dt > 0) swipe.speed = swipe.speed * 0.4 + (e.clientX - swipe.last) / dt * 0.6;
+    swipe.last = e.clientX;
+    swipe.time = e.timeStamp;
+    if (strip.drag.queued) return;
+    strip.drag.queued = true;
+    requestAnimationFrame(() => {
+      if (!strip.drag) return;
+      strip.drag.queued = false;
+      let d = strip.drag.from + (swipe.last - strip.drag.x) / strip.step;
+      if (!hasNeighbor(d < 0 ? 1 : -1)) d *= 0.22; // nothing that way: it pulls back
+      placeStrip(clamp(d, -1, 1));
+    });
+  });
+  function letGo(e) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const held = strip.drag, speed = e.type === 'pointercancel' || e.timeStamp - swipe.time > 90 ? 0 : swipe.speed;
+    swipe = strip.drag = null;
+    if (!held) return;
+    swiped = performance.now();
+    const d = strip.at;
+    let dir = Math.abs(speed) > 0.35 ? -Math.sign(speed) : Math.abs(d) > 0.3 ? -Math.sign(d) : 0;
+    if (dir && (!hasNeighbor(dir) || Math.sign(d) === dir)) dir = 0;
+    const left = Math.abs(-dir - d) * strip.step;
+    slideTo(dir, clamp(left / Math.max(0.7, Math.abs(speed)) * 1.5, 300, 520), SETTLE_EASE);
+  }
+  detailDialog.addEventListener('pointerup', letGo);
+  detailDialog.addEventListener('pointercancel', letGo);
+  // A swipe that ends on a link or button is not a tap on it.
+  detailDialog.addEventListener('click', e => {
+    if (performance.now() - swiped < 80) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  // ---------- An open card, alive ----------
+  // It rides a much smaller version of the gallery's current, so the words stay easy to read.
+  const drifted = t => {
+    const a = t / CURRENT * TAU, bob = Math.sin(a * 3);
+    return { my: -3 * bob, x: 0.9 * bob, y: 1.6 * Math.sin(a * 2) };
+  };
+  const FLOAT = Array.from({ length: 49 }, (_, i) => ({ transform: poseCSS(drifted(CURRENT * i / 48)) }));
+  const floatNow = () => strip.float ? drifted(now() - strip.floatFrom) : { my: 0, x: 0, y: 0 };
+
+  function liven() {
+    if (calm.matches || flight.state !== 'open') return;
+    strip.float?.cancel();
+    strip.floatFrom = now();
+    strip.float = flyer.animate(FLOAT, { duration: CURRENT, iterations: Infinity });
+    strip.float.startTime = strip.floatFrom;
+    clearTimeout(strip.shine);
+    strip.shine = setTimeout(shineOpen, 900);
+  }
+  // Ease the float out before the strip moves, so the cards change places without a hop.
+  function easeFloat(ms) {
+    clearTimeout(strip.shine);
+    if (!strip.float) return;
+    const from = poseCSS(floatNow());
+    strip.float.cancel();
+    strip.float = null;
+    flyer.animate({ transform: [from, poseCSS({ my: 0, x: 0, y: 0 })] }, { duration: Math.min(ms, 300), easing: 'ease-out' });
+  }
+  function quiet() {
+    clearTimeout(strip.shine);
+    strip.float?.cancel();
+    strip.float = null;
+  }
+  // A personal best catches the light now and then, as it does in the gallery.
+  function shineOpen() {
+    if (flight.state !== 'open' || !detailBody.querySelector('.pb-tag')) return;
+    const foil = $('#openFoil');
+    foil.classList.add('is-on');
+    foil.animate({ transform: ['translateX(-110%)', 'translateX(110%)'] }, { duration: 2000, easing: 'ease-in-out' }).onfinish = () => foil.classList.remove('is-on');
+    strip.shine = setTimeout(shineOpen, 5500);
+  }
 
   // ---------- Global events ----------
   document.addEventListener('click', e => {

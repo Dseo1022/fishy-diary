@@ -1,4 +1,4 @@
-const { test, expect, toast, cards, tapCard, logCatch } = require('./helpers');
+const { test, expect, toast, cards, tapCard, tapOpen, logCatch } = require('./helpers');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/index.html');
@@ -28,8 +28,7 @@ test('editing a catch and releasing it', async ({ page }) => {
   await expect(cards(page).getByText('Add a size')).toBeVisible();
 
   await tapCard(cards(page).first());
-  const detail = page.locator('#detailDialog');
-  await detail.getByRole('button', { name: 'Edit' }).click();
+  await tapOpen(page, 'Edit');
   const form = page.locator('#catchDialog');
   await form.getByLabel('Length').fill('5');
   await form.getByRole('button', { name: 'Save catch' }).click();
@@ -38,7 +37,7 @@ test('editing a catch and releasing it', async ({ page }) => {
 
   page.once('dialog', d => d.accept());
   await tapCard(cards(page).first());
-  await detail.getByRole('button', { name: 'Delete' }).click();
+  await tapOpen(page, 'Delete');
   await expect(toast(page)).toHaveText('Catch deleted');
   await expect(cards(page)).toHaveCount(0);
 });

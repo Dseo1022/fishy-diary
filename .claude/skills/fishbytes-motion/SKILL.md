@@ -24,6 +24,14 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - Compare the pointer with a card's resting place, never with the tilted card, or it shivers at the edges.
 - In tests, open cards with `tapCard`. Playwright's normal click waits for them to hold still, and they never do.
 
+## Open cards and the strip
+- Open cards sit in a side-by-side strip in the order you came from, with a soft stop at each end. The owner chose this over a deck, a turn and cards drifting on a current.
+- Swipe on phones; arrow keys and arrow buttons on computers. Swiping between open cards is the only touch gesture on cards.
+- An open card floats gently (3 px, under 2 degrees), its sky moves to match the hour and weather, and a personal best glimmers. Text must stay easy to read.
+- Only the middle card's sky moves. Neighbors are still, upright and shaded.
+- On large screens slides use only `translate` and `scale`. Any rotation, even `rotate(0deg)`, made them about a quarter slower. Phones lean 1.6 degrees.
+- A new swipe or key press picks the cards up from where they are, never from a jump.
+
 ## Keeping it smooth
 - Animate only `transform` and `opacity`. No animated shadows, filters, blend modes or background positions.
 - Run it with `element.animate()` in one keyframe pair, so the browser can do it without the page's help.

@@ -9,7 +9,7 @@ test('the sample diary shows 22 catches with photos', async ({ page }) => {
   await expect.poll(() => firstPhoto.evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
 
   await tapCard(cards(page).first());
-  const photo = page.locator('#detailDialog .detail-photo img');
+  const photo = page.locator('#detailBody .detail-photo img');
   await expect.poll(() => photo.evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
 });
 

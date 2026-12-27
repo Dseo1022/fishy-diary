@@ -1,0 +1,135 @@
+// Moving between open catches: swipes, arrow keys, arrow buttons, and the card's own small movements.
+const { test, expect, cards, tapCard, tapOpen } = require('./helpers');
+
+const heading = page => page.locator('#flyer h2');
+const openId = page => page.locator('#detailBody').getAttribute('data-id');
+const cardId = (page, i) => cards(page).nth(i).getAttribute('data-open');
+const resting = page => page.waitForFunction(() =>
+  !document.querySelector('#pageNow').getAnimations().length && !document.querySelector('#pageNow').style.transform);
+
+async function open(page, i = 0) {
+  await tapCard(cards(page).nth(i));
+  await expect(page.locator('#detailDialog')).toHaveClass(/has-strip/);
+}
+async function swipe(page, dx, { steps = 8, dy = 0 } = {}) {
+  const touch = await page.context().newCDPSession(page);
+  const { width, height } = page.viewportSize();
+  let x = width / 2 - dx / 2, y = height / 2;
+  const send = (type, points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  await send('touchStart', [{ x, y }]);
+  for (let i = 0; i < steps; i++) await send('touchMove', [{ x: x += dx / steps, y: y += dy / steps }]);
+  await send('touchEnd', []);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/index.html?demo');
+  await expect(cards(page)).toHaveCount(22);
+});
+
+test('arrow keys move through the catches and closing lands on the last one', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => openId(page)).toBe(await cardId(page, 1));
+  await resting(page);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); // pressed again mid-slide
+  await expect.poll(() => openId(page)).toBe(await cardId(page, 3));
+  await resting(page);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => openId(page)).toBe(await cardId(page, 2));
+  await resting(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+  await expect(cards(page).nth(2)).toBeFocused();
+  await expect(cards(page).nth(2)).toBeInViewport();
+  expect(await page.locator('.is-out').count()).toBe(0);
+});
+
+test('the gallery follows, even many catches later', async ({ page }) => {
+  await open(page);
+  for (let i = 1; i <= 12; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => openId(page), { intervals: [50] }).toBe(await cardId(page, i));
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+  await expect(cards(page).nth(12)).toBeInViewport({ ratio: 0.9 });
+  await expect(cards(page).nth(12)).toBeVisible();
+});
+
+test('the first and last catch give a little and stay', async ({ page }) => {
+  await open(page);
+  const first = await openId(page);
+  await expect(page.getByRole('button', { name: 'Previous catch' })).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('ArrowLeft');
+  expect(await page.locator('#pageNow').evaluate(p => p.getAnimations().length)).toBe(1);
+  await resting(page);
+  expect(await openId(page)).toBe(first);
+});
+
+test('the arrow buttons work on a computer', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones swipe');
+  await open(page);
+  await page.getByRole('button', { name: 'Next catch' }).click();
+  await expect(heading(page)).toHaveText('Bluegill');
+  await resting(page);
+  await page.getByRole('button', { name: 'Previous catch' }).click();
+  await expect(heading(page)).toHaveText('Largemouth Bass');
+});
+
+test('swiping goes to the next catch, a short drag eases back', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'needs touch input');
+  await open(page);
+  await swipe(page, -220);
+  await expect.poll(() => openId(page)).toBe(await cardId(page, 1));
+  await resting(page);
+  await swipe(page, 220);
+  await expect.poll(() => openId(page)).toBe(await cardId(page, 0));
+  await resting(page);
+  await swipe(page, 220); // nothing before the first
+  await resting(page);
+  expect(await openId(page)).toBe(await cardId(page, 0));
+  await swipe(page, 0, { dy: -200 }); // up and down stays scrolling
+  await resting(page);
+  expect(await openId(page)).toBe(await cardId(page, 0));
+  expect(await page.evaluate(() => visualViewport.offsetLeft + scrollX)).toBe(0);
+});
+
+test('from Stats it goes through the personal bests', async ({ page }) => {
+  await page.locator('[data-view="stats"]').first().click();
+  const bests = page.locator('.pb-item');
+  await bests.first().click();
+  await expect(page.locator('#detailDialog')).toHaveClass(/has-strip/);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => openId(page)).toBe(await bests.nth(1).getAttribute('data-open'));
+  await resting(page);
+  await tapOpen(page, 'Close');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+  await expect(bests.nth(1)).toBeFocused();
+});
+
+test('editing after moving opens the catch you are looking at', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(heading(page)).toHaveText('Bluegill');
+  await resting(page);
+  await tapOpen(page, 'Edit');
+  await expect(page.locator('#catchDialog').getByLabel('Species')).toHaveValue('Bluegill');
+});
+
+test('an open card floats, and its sky and shine move', async ({ page }) => {
+  await open(page); // a personal best
+  const float = () => page.locator('#flyer').evaluate(f => getComputedStyle(f).transform);
+  const before = await float();
+  await expect.poll(float).not.toBe(before);
+  expect(await page.locator('#detailBody .wash').evaluate(w => w.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  await expect(page.locator('#openFoil')).toHaveClass(/is-on/);
+});
+
+test('with reduced motion the next catch just appears, and nothing moves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(heading(page)).toHaveText('Bluegill');
+  expect(await page.locator('#detailDialog').evaluate(d => d.getAnimations({ subtree: true }).length)).toBe(0);
+});

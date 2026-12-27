@@ -21,8 +21,12 @@ const test = base.extend({
 
 const toast = page => page.locator('#toast');
 const cards = page => page.locator('#gallery .card');
-// Cards never stop floating, so skip Playwright's wait for them to hold still.
+// Cards never stop floating, in the gallery or open, so skip Playwright's wait for them to hold still.
 const tapCard = card => card.click({ force: true });
+const tapOpen = async (page, name) => {
+  await expect(page.locator('#flyer')).toHaveClass(/is-flat/);
+  await page.locator('#flyer').getByRole('button', { name }).click({ force: true });
+};
 
 // Fill and save the log-a-catch form.
 async function logCatch(page, { species, length, weight, photo }) {
@@ -42,4 +46,4 @@ async function logCatch(page, { species, length, weight, photo }) {
 
 const FISH_JPG = path.join(__dirname, 'fixtures', 'fish.jpg');
 
-module.exports = { test, expect, offline, toast, cards, tapCard, logCatch, FISH_JPG };
+module.exports = { test, expect, offline, toast, cards, tapCard, tapOpen, logCatch, FISH_JPG };
