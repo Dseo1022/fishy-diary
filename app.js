@@ -1474,7 +1474,13 @@
     full.dataset.sharp = '1';
     full.src = c.photo;
     // Not while the strip is moving; it asks again when it lands.
-    full.decode().then(() => { if (!strip.slide && !strip.drag) small.replaceWith(full); }, () => {});
+    full.small = small;
+    full.decode().then(() => { if (!strip.slide && !strip.drag && detailBody.contains(small)) small.replaceWith(full); }, () => {});
+  }
+  // Only the open card carries a full-size photo; a neighbor goes back to its small one.
+  function soften(page) {
+    const full = page.querySelector('.detail-photo img[data-sharp]');
+    if (full && full.small) full.replaceWith(full.small);
   }
 
   function closeDetail() {
@@ -1487,6 +1493,7 @@
     }
     if (flight.state !== 'open' || strip.drag) return;
     if (strip.slide) { strip.closing = true; return; } // let the strip land first
+    payUp();
     if (strip.moved) {
       scrollTo({ top: scrollY, behavior: 'instant' });
       const r = flight.el.getBoundingClientRect();
@@ -1511,6 +1518,7 @@
   // Close at once and put everything back.
   function dropDetail() {
     if (flight.state === 'closed') return;
+    payUp();
     const home = strip.moved && flight.el ? flight.el.closest('[data-open]') : null;
     flight.state = 'closed';
     settleBack();
@@ -1542,13 +1550,13 @@
   // the water pushed them. When it lands, the cards trade places and the strip is centred again.
   const pageNow = $('#pageNow'), prevBtn = $('#prevCatch'), nextBtn = $('#nextCatch');
   const sides = { [-1]: $('#pagePrev'), 1: $('#pageNext') };
-  const strip = { order: [], index: -1, step: 0, at: 0, slide: null, drag: null, moved: false, closing: false, float: null, floatFrom: 0, shine: 0, todo: [], timer: 0 };
+  const strip = { order: [], index: -1, step: 0, at: 0, slide: null, drag: null, moved: false, closing: false, float: null, floatFrom: 0, shine: 0, todo: [], timer: 0, owed: null };
   const SLIDE_MS = 560;
 
   // Where a card sits when it is `d` places from the middle. It leans a little on the way and is upright
   // at either end. Phones only: leaning three open cards made slides on large screens a third slower.
   function placeAt(d) {
-    const far = Math.min(1, Math.abs(d)), lean = innerWidth < 720 ? `rotate(${1.6 * Math.sin(Math.PI * clamp(d, -1, 1))}deg) ` : '';
+    const far = Math.min(1, Math.abs(d)), lean = innerWidth < 720 && far < 1 ? `rotate(${1.6 * Math.sin(Math.PI * clamp(d, -1, 1))}deg) ` : '';
     return {
       card: { transform: `translate(${d * strip.step}px, ${far * 9}px) ${lean}scale(${1 - 0.03 * far})` },
       veil: { opacity: 0.55 * far },
@@ -1623,12 +1631,16 @@
       () => detailDialog.classList.add('has-strip'),
       liven,
     ];
+    stepThrough(80);
+  }
+  function stepThrough(wait) {
     if (calm.matches) return finishStrip();
+    clearTimeout(strip.timer);
     const next = () => {
       strip.todo.shift()?.();
       if (strip.todo.length) strip.timer = setTimeout(next, 60);
     };
-    strip.timer = setTimeout(next, 80);
+    strip.timer = setTimeout(next, wait);
   }
   // Someone is quicker than that: do the rest now.
   function finishStrip() {
@@ -1640,13 +1652,24 @@
     strip.todo = [];
     quiet();
     detailDialog.classList.remove('has-strip');
+    // The neighbors leave the page as soon as they have faded, so the turn home carries only one card.
+    for (const page of [sides[-1], sides[1]]) {
+      if (page.hidden) continue;
+      if (calm.matches || flight.state === 'closed') { page.hidden = true; continue; }
+      page.animate({ opacity: [getComputedStyle(page).opacity, 0] }, { duration: 140, fill: 'both' }).onfinish = e => { page.hidden = true; e.target.cancel(); };
+    }
   }
   function clearStrip() {
     strip.slide?.runs.forEach(a => { a.onfinish = null; a.cancel(); });
     strip.slide = strip.drag = null;
     closeStrip();
-    placeStrip(0);
-    for (const dir of [-1, 1]) sides[dir].querySelector('.catch-scroll').replaceChildren();
+    strip.at = 0;
+    // Nothing of the strip may stay behind: the next card opens as light as the first.
+    eachPage((page, i) => {
+      page.getAnimations().forEach(a => a.cancel());
+      page.style.transform = veilOf(page).style.opacity = '';
+      if (i) { page.hidden = true; page.querySelector('.catch-scroll').replaceChildren(); }
+    });
     $('#stripSay').textContent = '';
   }
   function markEnds() {
@@ -1663,7 +1686,7 @@
 
   function slideTo(dir, ms, easing) {
     const from = strip.at, to = -dir;
-    if (calm.matches) { placeStrip(0); if (dir) { trade(dir); sharpen(); } return; }
+    if (calm.matches) { placeStrip(0); if (dir) { trade(dir); payUp(); fillSide(dir); sharpen(); } return; }
     easeFloat(ms);
     const stops = Array.from({ length: 9 }, (_, i) => from + (to - from) * i / 8);
     const runs = runStrip(stops, { duration: ms, easing });
@@ -1680,9 +1703,10 @@
     if (s.dir) trade(s.dir);
     s.runs.forEach(a => a.cancel());
     if (strip.closing) { strip.closing = false; closeDetail(); return; }
-    liven();
-    sharpen();
+    strip.todo = s.dir ? [() => { fillSide(s.dir); appear(sides[s.dir]); }, () => soften(sides[-s.dir]), payUp, sharpen, liven] : [sharpen, liven];
+    stepThrough(30);
   }
+  const appear = page => { if (!page.hidden) page.animate([{ opacity: 0 }, {}], { duration: 200 }); };
   // Catch a slide in the air: finish its trade, and carry on from exactly where the cards are.
   function interrupt() {
     const s = strip.slide;
@@ -1690,7 +1714,7 @@
     const d = stripNow() + s.dir;
     strip.slide = null;
     s.runs[0].onfinish = null;
-    if (s.dir) trade(s.dir);
+    if (s.dir) { trade(s.dir); payUp(); fillSide(s.dir); soften(sides[-s.dir]); }
     placeStrip(d);
     s.runs.forEach(a => a.cancel());
   }
@@ -1712,12 +1736,20 @@
     strip.moved = true;
     const src = strip.order[strip.index];
     detailBody.dataset.id = src.dataset.open;
-    fillSide(dir);
+    inn.hidden = true; // until its next card is in
+    strip.owed = src;
     markEnds();
+    $('#stripSay').textContent = `${detailBody.querySelector('h2').textContent}, ${strip.index + 1} of ${strip.order.length}`;
+  }
+
+  // The gallery's side of a trade: the card you left goes back to its place, the new one leaves its own.
+  function payUp() {
+    const src = strip.owed;
+    if (!src) return;
+    strip.owed = null;
     settleBack();
     leaveFrom(partOf(src));
     if (!calm.matches) flight.el.classList.add('is-out');
-    $('#stripSay').textContent = `${detailBody.querySelector('h2').textContent}, ${strip.index + 1} of ${strip.order.length}`;
   }
 
   // The gallery follows along behind, so closing always lands on the catch you ended on.

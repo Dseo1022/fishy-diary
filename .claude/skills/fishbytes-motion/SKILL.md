@@ -42,6 +42,7 @@ Calm, smooth and physical. The owner found two fast spins too aggressive and ask
 - With reduced motion, open and close at once.
 
 ## Before calling it smooth
+- Test the whole sequence with photos stored in the diary: open, swipe twice, close, reopen, close. Nothing from the strip may stay behind, and only the open card keeps its full-size photo.
 - After any change to open cards, measure opening, landing and closing again against the previous version, not only the new part.
 - Count late frames at 1920px wide and on a phone slowed four times, opening and closing, several times each.
 - Look at still frames from the middle of the movement, not only the start and end.
