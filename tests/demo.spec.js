@@ -1,4 +1,4 @@
-const { test, expect, toast, cards, logCatch } = require('./helpers');
+const { test, expect, toast, cards, tapCard, logCatch } = require('./helpers');
 
 test('the sample diary shows 22 catches with photos', async ({ page }) => {
   await page.goto('/index.html?demo');
@@ -8,7 +8,7 @@ test('the sample diary shows 22 catches with photos', async ({ page }) => {
   const firstPhoto = cards(page).first().locator('img');
   await expect.poll(() => firstPhoto.evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
 
-  await cards(page).first().click();
+  await tapCard(cards(page).first());
   const photo = page.locator('#detailDialog .detail-photo img');
   await expect.poll(() => photo.evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
 });
