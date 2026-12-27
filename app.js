@@ -1219,7 +1219,25 @@
       };
     });
     if (!calm.matches) for (const r of rafts) nearby.observe(r.el);
+    tuck();
   }
+
+  // On touch screens the browser skips drawing the cards you can't see. Each keeps its exact height, so
+  // nothing jumps while you scroll.
+  function tuck() {
+    gallery.classList.remove('is-tucked');
+    if (!gallery.offsetWidth || !matchMedia('(hover: none)').matches) return;
+    const heights = rafts.map(r => getComputedStyle(r.el).height);
+    rafts.forEach((r, i) => r.el.style.setProperty('--h', heights[i]));
+    gallery.classList.add('is-tucked');
+  }
+  let galleryWidth = 0;
+  new ResizeObserver(() => {
+    if (gallery.offsetWidth === galleryWidth) return;
+    galleryWidth = gallery.offsetWidth;
+    tuck();
+  }).observe(gallery);
+  document.fonts?.addEventListener('loadingdone', tuck); // names can wrap differently in the pixel font
 
   // Hand the card to the browser.
   function drift(r) {
@@ -1445,11 +1463,9 @@
     fillDetail(c, img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0);
     pointer.on = false;
     leaveFrom(el);
-    // Keep the scrollbar's space while the page is locked, so nothing shifts sideways.
-    const html = document.documentElement;
-    if (innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable';
     flyer.classList.add('is-flat');
-    detailDialog.showModal();
+    detailDialog.show();
+    watchBack();
     if (calm.matches) { scrim.style.opacity = 0.72; settle(); return; }
     const from = poseAt(el, held);
     el.classList.add('is-out');
@@ -1530,9 +1546,38 @@
     flight.el = flight.turn = flight.fade = flight.raft = null;
     scrim.style.opacity = '';
     flyerFront.replaceChildren();
-    document.documentElement.style.scrollbarGutter = '';
+    backWatch?.destroy();
+    backWatch = null;
   }
-  detailDialog.addEventListener('cancel', e => { e.preventDefault(); closeDetail(); });
+
+  // The catch view covers the page without being a modal dialog. showModal() switches off everything behind
+  // it, which redraws the whole lake twice per card and froze phones. So what it did for free is done here:
+  // the back gesture, Escape, keeping Tab inside, and holding the page still.
+  let backWatch = null;
+  function watchBack() {
+    if (!window.CloseWatcher) return;
+    backWatch = new CloseWatcher();
+    backWatch.onclose = () => { backWatch = null; closeDetail(); };
+  }
+  const cardScrolls = () => detailBody.scrollHeight > detailBody.clientHeight + 1;
+  document.addEventListener('keydown', e => {
+    if (flight.state === 'closed') return;
+    if (e.key === 'Escape') { e.preventDefault(); closeDetail(); return; }
+    if (e.key === 'Tab') {
+      const stops = [...detailDialog.querySelectorAll('a[href], button')].filter(x => !x.closest('[inert]') && x.getClientRects().length);
+      const at = stops.indexOf(document.activeElement), last = stops.length - 1;
+      if (at < 0 || at === (e.shiftKey ? 0 : last)) { e.preventDefault(); stops[e.shiftKey ? last : 0]?.focus(); }
+      return;
+    }
+    const page = detailBody.clientHeight * 0.85;
+    const by = { ArrowUp: -60, ArrowDown: 60, PageUp: -page, PageDown: page, Home: -1e6, End: 1e6, ' ': e.shiftKey ? -page : page }[e.key];
+    if (!by || e.altKey || e.ctrlKey || e.metaKey || (e.key === ' ' && e.target.closest('a, button'))) return;
+    e.preventDefault();
+    detailBody.scrollBy({ top: by, behavior: calm.matches ? 'instant' : 'smooth' });
+  });
+  const still = e => { if (e.cancelable && !e.ctrlKey && !(e.touches?.length > 1) && !(detailBody.contains(e.target) && cardScrolls())) e.preventDefault(); };
+  detailDialog.addEventListener('wheel', still, { passive: false });
+  detailDialog.addEventListener('touchmove', still, { passive: false });
   detailDialog.addEventListener('close', dropDetail); // the browser can force it shut
   detailDialog.addEventListener('click', e => {
     if (e.target.closest('.flyer, .strip-btn')) return;
@@ -1774,9 +1819,9 @@
   }
   prevBtn.addEventListener('click', () => go(-1));
   nextBtn.addEventListener('click', () => go(1));
-  detailDialog.addEventListener('keydown', e => {
+  document.addEventListener('keydown', e => {
     const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!dir || flight.state !== 'open' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     if (!(e.repeat && strip.slide)) go(dir);
   });

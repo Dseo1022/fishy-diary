@@ -75,3 +75,42 @@ test('a card keeps the color of its time of day when it opens', async ({ page })
   await expect(page.locator('#flyer').getByText('Caught at night')).toBeVisible();
   await expect(page.locator('#flyer')).toHaveAttribute('data-sky', 'night');
 });
+
+test('an open card holds the page still and keeps the keyboard, without being modal', async ({ page, isMobile }) => {
+  await page.goto('/index.html?demo');
+  await expect(cards(page)).toHaveCount(22);
+  await page.evaluate(() => scrollTo(0, 400));
+  await tapCard(cards(page).nth(3));
+  await expect(page.locator('#detailDialog')).toHaveClass(/has-strip/);
+  // a modal dialog redraws the whole page behind it, which froze phones
+  expect(await page.locator('#detailDialog').evaluate(d => d.matches(':modal'))).toBe(false);
+  const before = await page.evaluate(() => scrollY);
+  if (!isMobile) {
+    await page.mouse.move(60, 300);
+    await page.mouse.wheel(0, 600);
+  }
+  for (const key of ['PageDown', 'End', 'ArrowDown']) await page.keyboard.press(key);
+  for (let i = 0; i < 9; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement.closest('#detailDialog'))).toBe(true);
+  }
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailDialog')).toBeHidden();
+});
+
+test('phones skip drawing unseen cards without moving anything', async ({ page, isMobile }) => {
+  await page.goto('/index.html?demo');
+  await expect(cards(page)).toHaveCount(22);
+  await expect(page.locator('.is-tucked')).toHaveCount(isMobile ? 1 : 0);
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(400); // the heights are taken once more when the font is in
+  const start = await height();
+  for (const y of [1200, 2400, 3600]) {
+    await page.evaluate(y => scrollTo(0, y), y);
+    await page.waitForTimeout(100);
+    expect(Math.abs(await height() - start)).toBeLessThanOrEqual(1);
+  }
+});
